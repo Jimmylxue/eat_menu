@@ -1,0 +1,36 @@
+{
+  "name": "eatmenu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "家味 · 家庭共享菜谱与点菜",
+  "workspaces": [
+    "shared",
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @eatmenu/shared && npm run db:migrate -w @eatmenu/api && concurrently -n api,web -c cyan,green \"npm run start:dev -w @eatmenu/api\" \"npm run dev -w @eatmenu/web\"",
+    "build": "npm run build -w @eatmenu/shared && npm run build -w @eatmenu/api && npm run build -w @eatmenu/web",
+    "typecheck": "npm run typecheck -w @eatmenu/shared && npm run typecheck -w @eatmenu/api && npm run typecheck -w @eatmenu/web",
+    "test": "npm run test -w @eatmenu/api && npm run test -w @eatmenu/web",
+    "test:e2e": "npm run test:e2e -w @eatmenu/api",
+    "db:migrate": "npm run db:migrate -w @eatmenu/api",
+    "db:seed": "npm run db:seed -w @eatmenu/api",
+    "db:local:start": "./scripts/dev-db-start.sh",
+    "db:local:stop": "./scripts/dev-db-stop.sh",
+    "db:up": "docker compose up -d mysql",
+    "db:down": "docker compose down",
+    "lint": "npm run lint -w @eatmenu/api && npm run lint -w @eatmenu/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "esbuild@0.27.7": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true
+  }
+}

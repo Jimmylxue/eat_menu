@@ -1,0 +1,271 @@
+import type { INestApplication } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { dateInAppTimeZone } from '../src/common/dates.js';
+
+describe.sequential('家味 API 核心流程', () => {
+  let app: INestApplication;
+  let server: ReturnType<INestApplication['getHttpServer']>;
+  let agentA: ReturnType<typeof request.agent>;
+  let agentB: ReturnType<typeof request.agent>;
+  let agentC: ReturnType<typeof request.agent>;
+
+  let familyId = '';
+  let inviteCode = '';
+  let ingredientId = '';
+  let dishId = '';
+  let orderId = '';
+
+  beforeAll(async () => {
+    process.env.NODE_ENV = 'test';
+    process.env.DB_NAME = 'eatmenu_test';
+    process.env.DB_SYNCHRONIZE = 'true';
+    process.env.DB_SSL = 'true';
+    process.env.COOKIE_SECURE = 'false';
+    process.env.SESSION_SECRET = 'eatmenu-test-secret';
+
+    const { AppModule } = await import('../src/app.module.js');
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.use(cookieParser());
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
+    await app.init();
+
+    const dataSource = app.get(DataSource);
+    if (dataSource.options.database !== 'eatmenu_test') {
+      await app.close();
+      throw new Error(
+        `端到端测试必须使用 eatmenu_test 数据库，当前是 ${String(dataSource.options.database)}`,
+      );
+    }
+
+    await dataSource.dropDatabase();
+    await dataSource.synchronize();
+
+    server = app.getHttpServer();
+    agentA = request.agent(server);
+    agentB = request.agent(server);
+    agentC = request.agent(server);
+  });
+
+  afterAll(async () => {
+    if (app) {
+      const dataSource = app.get(DataSource);
+      if (
+        dataSource.isInitialized &&
+        dataSource.options.database === 'eatmenu_test'
+      ) {
+        await dataSource.dropDatabase().catch(() => undefined);
+      }
+      await app.close();
+    }
+  });
+
+  it('未登录访问家庭接口会被拒绝', async () => {
+    await request(server).get('/api/home').expect(401);
+  });
+
+  it('可以注册并创建家庭', async () => {
+    const registered = await agentA
+      .post('/api/auth/register')
+      .send({
+        username: 'e2e_owner',
+        password: 'family123',
+        nickname: '阿明',
+        avatarColor: '#C9553F',
+      })
+      .expect(201);
+    expect(registered.body.user.username).toBe('e2e_owner');
+    expect(registered.body.family).toBeNull();
+
+    const family = await agentA
+      .post('/api/families')
+      .send({ name: 'E2E 测试家庭' })
+      .expect(201);
+
+    familyId = family.body.id;
+    inviteCode = family.body.inviteCode;
+    expect(family.body.members).toHaveLength(1);
+    expect(family.body.members[0].role).toBe('OWNER');
+  });
+
+  it('可以维护食材并创建带食材的菜品', async () => {
+    const ingredient = await agentA
+      .post('/api/ingredients')
+      .send({
+        name: '五花肉',
+        category: 'MEAT',
+        defaultUnit: '克',
+      })
+      .expect(201);
+    ingredientId = ingredient.body.id;
+
+    const dish = await agentA
+      .post('/api/dishes')
+      .field('name', '红烧肉')
+      .field('category', 'MEAT')
+      .field('description', '肥而不腻，家里最下饭的一道菜')
+      .field('tags', JSON.stringify(['下饭', '硬菜']))
+      .field(
+        'ingredients',
+        JSON.stringify([
+          {
+            ingredientId,
+            quantity: 500,
+            unit: '克',
+            note: '切块',
+          },
+        ]),
+      )
+      .expect(201);
+
+    dishId = dish.body.id;
+    expect(dish.body.name).toBe('红烧肉');
+    expect(dish.body.tags).toEqual(['下饭', '硬菜']);
+    expect(dish.body.createdBy.nickname).toBe('阿明');
+    expect(dish.body.dishIngredients).toHaveLength(1);
+    expect(dish.body.dishIngredients[0].name).toBe('五花肉');
+    expect(dish.body.cookedCount).toBe(0);
+  });
+
+  it('第二个账号可以用邀请码加入家庭', async () => {
+    await agentB
+      .post('/api/auth/register')
+      .send({
+        username: 'e2e_member',
+        password: 'family123',
+        nickname: '阿芳',
+        avatarColor: '#6B8E6E',
+      })
+      .expect(201);
+
+    const joined = await agentB
+      .post('/api/families/join')
+      .send({ inviteCode })
+      .expect(200);
+
+    expect(joined.body.id).toBe(familyId);
+    expect(joined.body.members).toHaveLength(2);
+
+    const me = await agentB.get('/api/auth/me').expect(200);
+    expect(me.body.family.familyName).toBe('E2E 测试家庭');
+    expect(me.body.family.role).toBe('MEMBER');
+  });
+
+  it('另一个家庭无法访问这个家庭的菜品', async () => {
+    const registered = await agentC
+      .post('/api/auth/register')
+      .send({
+        username: 'e2e_other',
+        password: 'family123',
+        nickname: '别家',
+      })
+      .expect(201);
+    expect(registered.body.family).toBeNull();
+
+    await agentC
+      .post('/api/families')
+      .send({ name: '另一个家庭' })
+      .expect(201);
+
+    await agentC.get(`/api/dishes/${dishId}`).expect(404);
+    await agentC.get('/api/home').expect(200);
+  });
+
+  it('家庭成员可以点菜，任何成员可以标记上桌', async () => {
+    const order = await agentB
+      .post('/api/orders')
+      .send({
+        mealDate: dateInAppTimeZone(),
+        mealType: 'DINNER',
+        note: '少放点糖',
+        items: [{ dishId, note: '多一点汤汁' }],
+      })
+      .expect(201);
+
+    orderId = order.body.id;
+    expect(order.body.status).toBe('PENDING');
+    expect(order.body.requester.nickname).toBe('阿芳');
+    expect(order.body.items[0].dish.name).toBe('红烧肉');
+
+    const upcoming = await agentA
+      .get('/api/orders?scope=upcoming')
+      .expect(200);
+    expect(upcoming.body).toHaveLength(1);
+
+    const cooked = await agentA
+      .patch(`/api/orders/${orderId}/status`)
+      .send({ status: 'COOKED' })
+      .expect(200);
+    expect(cooked.body.status).toBe('COOKED');
+
+    const detail = await agentA
+      .get(`/api/dishes/${dishId}`)
+      .expect(200);
+    expect(detail.body.cookedCount).toBe(1);
+    expect(detail.body.lastCookedOn).toBe(dateInAppTimeZone());
+    expect(detail.body.cookedToday).toBe(true);
+
+    const home = await agentA.get('/api/home').expect(200);
+    expect(home.body.pendingOrders).toHaveLength(0);
+    expect(home.body.mostCookedThisMonth).toHaveLength(1);
+    expect(home.body.memberCount).toBe(2);
+  });
+
+  it('最近吃过的菜会被随机推荐过滤掉', async () => {
+    const filtered = await agentA
+      .get('/api/dishes/random?count=1&excludeRecentDays=3')
+      .expect(200);
+    expect(filtered.body).toHaveLength(0);
+
+    const unfiltered = await agentA
+      .get('/api/dishes/random?count=1&excludeRecentDays=0')
+      .expect(200);
+    expect(unfiltered.body).toHaveLength(1);
+    expect(unfiltered.body[0].name).toBe('红烧肉');
+  });
+
+  it('想吃清单可以转成正式菜品', async () => {
+    const wish = await agentB
+      .post('/api/wishes')
+      .send({ title: '可乐鸡翅', note: '甜甜的那种' })
+      .expect(201);
+
+    const converted = await agentB
+      .post(`/api/wishes/${wish.body.id}/convert`)
+      .expect(201);
+
+    expect(converted.body.status).toBe('DONE');
+    expect(converted.body.acceptedDish.name).toBe('可乐鸡翅');
+    expect(converted.body.acceptedDish.category).toBe('OTHER');
+
+    const dishes = await agentA.get('/api/dishes').expect(200);
+    expect(dishes.body).toHaveLength(2);
+  });
+
+  it('家庭创建者可以移除成员，被移除后失去家庭访问权', async () => {
+    const family = await agentA.get('/api/families/mine').expect(200);
+    const member = family.body.members.find(
+      (item: { role: string }) => item.role === 'MEMBER',
+    );
+    expect(member).toBeTruthy();
+
+    await agentA
+      .delete(`/api/families/members/${member.membershipId}`)
+      .expect(204);
+
+    await agentB.get('/api/home').expect(403);
+    const updated = await agentA.get('/api/families/mine').expect(200);
+    expect(updated.body.members).toHaveLength(1);
+  });
+});

@@ -1,0 +1,167 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
+import type { IngredientDto } from '@eatmenu/shared';
+import { toUserBrief } from '../../common/serializers.js';
+import { isDuplicateEntry } from '../../common/db-errors.js';
+import {
+  DishIngredient,
+  Ingredient,
+} from '../../entities/index.js';
+import type {
+  CreateIngredientDto,
+  IngredientListQueryDto,
+  UpdateIngredientDto,
+} from './ingredients.dto.js';
+
+@Injectable()
+export class IngredientsService {
+  constructor(
+    @InjectRepository(Ingredient)
+    private readonly ingredients: Repository<Ingredient>,
+    @InjectRepository(DishIngredient)
+    private readonly links: Repository<DishIngredient>,
+  ) {}
+
+  async list(
+    familyId: string,
+    query: IngredientListQueryDto,
+  ): Promise<IngredientDto[]> {
+    const qb = this.ingredients
+      .createQueryBuilder('ingredient')
+      .leftJoinAndSelect('ingredient.createdBy', 'createdBy')
+      .where('ingredient.familyId = :familyId', { familyId });
+
+    if (query.search) {
+      qb.andWhere('ingredient.name LIKE :search', {
+        search: `%${query.search}%`,
+      });
+    }
+    if (query.category) {
+      qb.andWhere('ingredient.category = :category', {
+        category: query.category,
+      });
+    }
+
+    const rows = await qb
+      .orderBy('ingredient.category', 'ASC')
+      .addOrderBy('ingredient.name', 'ASC')
+      .getMany();
+
+    const counts = await this.usageCounts(familyId);
+    return rows.map((row) => this.toDto(row, counts.get(row.id) ?? 0));
+  }
+
+  async create(
+    familyId: string,
+    userId: string,
+    dto: CreateIngredientDto,
+  ): Promise<IngredientDto> {
+    const existing = await this.ingredients.findOne({
+      where: { familyId, name: dto.name },
+    });
+    if (existing) throw new ConflictException('这个食材已经在食材库里了');
+
+    const ingredient = this.ingredients.create({
+      familyId,
+      name: dto.name,
+      category: dto.category ?? null,
+      defaultUnit: dto.defaultUnit ?? null,
+      note: dto.note ?? null,
+      createdById: userId,
+    });
+
+    try {
+      await this.ingredients.save(ingredient);
+    } catch (error) {
+      if (isDuplicateEntry(error)) {
+        throw new ConflictException('这个食材已经在食材库里了');
+      }
+      throw error;
+    }
+
+    return this.getDto(familyId, ingredient.id);
+  }
+
+  async update(
+    familyId: string,
+    ingredientId: string,
+    dto: UpdateIngredientDto,
+  ): Promise<IngredientDto> {
+    const ingredient = await this.ingredients.findOne({
+      where: { id: ingredientId, familyId },
+    });
+    if (!ingredient) throw new NotFoundException('食材不存在');
+
+    ingredient.name = dto.name;
+    ingredient.category = dto.category ?? null;
+    ingredient.defaultUnit = dto.defaultUnit ?? null;
+    ingredient.note = dto.note ?? null;
+
+    try {
+      await this.ingredients.save(ingredient);
+    } catch (error) {
+      if (isDuplicateEntry(error)) {
+        throw new ConflictException('这个食材已经在食材库里了');
+      }
+      throw error;
+    }
+
+    return this.getDto(familyId, ingredient.id);
+  }
+
+  async remove(familyId: string, ingredientId: string): Promise<void> {
+    const ingredient = await this.ingredients.findOne({
+      where: { id: ingredientId, familyId },
+    });
+    if (!ingredient) throw new NotFoundException('食材不存在');
+
+    await this.ingredients.manager.transaction(async (manager) => {
+      await manager.delete(DishIngredient, { ingredientId });
+      await manager.delete(Ingredient, { id: ingredientId, familyId });
+    });
+  }
+
+  private async getDto(
+    familyId: string,
+    ingredientId: string,
+  ): Promise<IngredientDto> {
+    const ingredient = await this.ingredients.findOne({
+      where: { id: ingredientId, familyId },
+      relations: { createdBy: true },
+    });
+    if (!ingredient) throw new NotFoundException('食材不存在');
+    const counts = await this.usageCounts(familyId);
+    return this.toDto(ingredient, counts.get(ingredient.id) ?? 0);
+  }
+
+  private async usageCounts(familyId: string): Promise<Map<string, number>> {
+    const raw = await this.links
+      .createQueryBuilder('link')
+      .innerJoin('link.dish', 'dish')
+      .select('link.ingredientId', 'ingredientId')
+      .addSelect('COUNT(*)', 'count')
+      .where('dish.familyId = :familyId', { familyId })
+      .groupBy('link.ingredientId')
+      .getRawMany<{ ingredientId: string; count: string }>();
+
+    return new Map(raw.map((row) => [row.ingredientId, Number(row.count)]));
+  }
+
+  private toDto(ingredient: Ingredient, usageCount: number): IngredientDto {
+    return {
+      id: ingredient.id,
+      name: ingredient.name,
+      category: ingredient.category,
+      defaultUnit: ingredient.defaultUnit,
+      note: ingredient.note,
+      usageCount,
+      createdBy: toUserBrief(ingredient.createdBy),
+      createdAt: ingredient.createdAt.toISOString(),
+    };
+  }
+}
