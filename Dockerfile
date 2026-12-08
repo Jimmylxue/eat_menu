@@ -3,12 +3,13 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV NODE_ENV=development
 
-COPY package.json package-lock.json .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN npm install -g pnpm@10.33.2
 COPY shared/package.json ./shared/package.json
 COPY api/package.json ./api/package.json
 COPY web/package.json ./web/package.json
 
-RUN npm ci
+RUN pnpm install --frozen-lockfile
 
 COPY shared ./shared
 COPY api ./api
@@ -21,12 +22,13 @@ FROM node:24-bookworm-slim AS prod-deps
 WORKDIR /app
 ENV NODE_ENV=production
 
-COPY package.json package-lock.json .npmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN npm install -g pnpm@10.33.2
 COPY shared/package.json ./shared/package.json
 COPY api/package.json ./api/package.json
 COPY web/package.json ./web/package.json
 
-RUN npm ci --omit=dev
+RUN pnpm install --prod --frozen-lockfile
 
 FROM node:24-bookworm-slim AS runtime
 
@@ -38,6 +40,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/api/node_modules ./api/node_modules
+COPY --from=prod-deps /app/shared/node_modules ./shared/node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/shared/package.json ./shared/package.json
 COPY --from=build /app/shared/dist ./shared/dist
