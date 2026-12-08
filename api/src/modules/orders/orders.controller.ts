@@ -18,7 +18,7 @@ import type { FamilyMember, User } from '../../entities/index.js';
 import {
   CreateOrderDto,
   OrderListQueryDto,
-  UpdateOrderStatusDto,
+  UpdateOrderItemStatusDto,
 } from './orders.dto.js';
 import { OrdersService } from './orders.service.js';
 
@@ -57,16 +57,16 @@ export class OrdersController {
     );
   }
 
-  @Patch(':id/status')
-  updateStatus(
+  @Patch('items/:itemId/status')
+  updateItemStatus(
     @CurrentMembership() membership: FamilyMember,
     @CurrentUser() user: User,
-    @Param('id') id: string,
-    @Body() dto: UpdateOrderStatusDto,
+    @Param('itemId') itemId: string,
+    @Body() dto: UpdateOrderItemStatusDto,
   ): Promise<OrderDto> {
-    return this.ordersService.updateStatus(
+    return this.ordersService.updateItemStatus(
       membership.familyId,
-      id,
+      itemId,
       user.id,
       dto,
     );

@@ -1,12 +1,15 @@
 import { useDeferredValue, useState } from 'react';
 import {
   Carrot,
+  ClipboardList,
   Pencil,
   Plus,
   Search,
+  ShoppingBasket,
   Trash2,
   X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   INGREDIENT_CATEGORIES,
@@ -15,9 +18,12 @@ import {
   type IngredientDto,
 } from '@eatmenu/shared';
 import {
+  useAddShoppingItem,
   useCreateIngredient,
   useDeleteIngredient,
   useIngredients,
+  useRemoveShoppingItem,
+  useShoppingCurrent,
   useUpdateIngredient,
 } from '../api/hooks';
 import { ApiError } from '../api/client';
@@ -29,6 +35,8 @@ import { FormField, inputClass, textareaClass } from '../components/FormField';
 import { PageHeader } from '../components/PageHeader';
 import { PageSpinner } from '../components/Loading';
 import { Sheet } from '../components/Sheet';
+import { ShoppingListCard } from '../components/ShoppingListCard';
+import { cn } from '../lib/cn';
 
 interface IngredientForm {
   name: string;
@@ -45,17 +53,24 @@ const EMPTY_FORM: IngredientForm = {
 };
 
 export function IngredientsPage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const ingredients = useIngredients(deferredSearch.trim() || undefined);
+  const current = useShoppingCurrent();
   const createIngredient = useCreateIngredient();
   const updateIngredient = useUpdateIngredient();
   const deleteIngredient = useDeleteIngredient();
+  const addShopping = useAddShoppingItem();
+  const removeShopping = useRemoveShoppingItem();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<IngredientDto | null>(null);
   const [form, setForm] = useState<IngredientForm>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IngredientDto | null>(null);
+  const [buyTarget, setBuyTarget] = useState<IngredientDto | null>(null);
+  const [buyNoteInput, setBuyNoteInput] = useState('');
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
 
   const openCreate = () => {
     setEditing(null);
@@ -119,6 +134,42 @@ export function IngredientsPage() {
     }
   };
 
+  const openBuySheet = (ingredient: IngredientDto) => {
+    setBuyTarget(ingredient);
+    setBuyNoteInput('');
+  };
+
+  const handleMarkNeedBuy = async () => {
+    if (!buyTarget) return;
+    const target = buyTarget;
+    setBuyTarget(null);
+    try {
+      await addShopping.mutateAsync({
+        ingredientId: target.id,
+        buyNote: buyNoteInput.trim() || null,
+      });
+      toast.success(`「${target.name}」已加入这趟买菜单`);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : '操作失败，请稍后再试',
+      );
+    }
+  };
+
+  const handleRemoveFromList = async (itemId: string, name: string) => {
+    setBusyItemId(itemId);
+    try {
+      await removeShopping.mutateAsync(itemId);
+      toast.success(`「${name}」已从买菜单移除`);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : '操作失败，请稍后再试',
+      );
+    } finally {
+      setBusyItemId(null);
+    }
+  };
+
   const groups = INGREDIENT_CATEGORIES.map((category) => ({
     category,
     items: (ingredients.data ?? []).filter(
@@ -133,14 +184,24 @@ export function IngredientsPage() {
         subtitle="家里常用食材，也能顺手补进菜品里"
         backTo="/settings"
         action={
-          <button
-            type="button"
-            onClick={openCreate}
-            aria-label="添加食材"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-white shadow-[0_8px_18px_-8px_rgba(201,85,63,0.7)]"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/shopping')}
+              aria-label="打开买菜单"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/65 text-ink-soft transition hover:bg-white active:scale-95"
+            >
+              <ClipboardList className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              aria-label="添加食材"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-white shadow-[0_8px_18px_-8px_rgba(201,85,63,0.7)]"
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+          </div>
         }
       />
 
@@ -165,6 +226,12 @@ export function IngredientsPage() {
           )}
         </div>
       </div>
+
+      {current.data && (
+        <div className="px-5 pt-3">
+          <ShoppingListCard list={current.data} />
+        </div>
+      )}
 
       {ingredients.isPending && <PageSpinner label="正在打开食材库…" />}
 
@@ -222,6 +289,11 @@ export function IngredientsPage() {
                             {ingredient.defaultUnit}
                           </span>
                         )}
+                        {ingredient.needsBuy && (
+                          <span className="shrink-0 rounded-full bg-apricot-soft px-1.5 py-0.5 text-[10px] font-medium text-[#a06a38]">
+                            待买{ingredient.buyNote ? ` · ${ingredient.buyNote}` : ''}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-[11px] text-muted">
                         {ingredient.usageCount > 0
@@ -230,6 +302,39 @@ export function IngredientsPage() {
                         {ingredient.note ? ` · ${ingredient.note}` : ''}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      disabled={
+                        ingredient.pendingShoppingItemId !== null &&
+                        ingredient.pendingShoppingItemId === busyItemId
+                      }
+                      onClick={() => {
+                        if (
+                          ingredient.needsBuy &&
+                          ingredient.pendingShoppingItemId
+                        ) {
+                          void handleRemoveFromList(
+                            ingredient.pendingShoppingItemId,
+                            ingredient.name,
+                          );
+                        } else {
+                          openBuySheet(ingredient);
+                        }
+                      }}
+                      aria-label={
+                        ingredient.needsBuy
+                          ? `把${ingredient.name}从买菜单移除`
+                          : `把${ingredient.name}加入买菜单`
+                      }
+                      className={cn(
+                        'flex h-8 w-8 items-center justify-center rounded-full transition',
+                        ingredient.needsBuy
+                          ? 'bg-apricot-soft text-[#b57638]'
+                          : 'text-muted hover:bg-[#f5eee3]',
+                      )}
+                    >
+                      <ShoppingBasket className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEdit(ingredient)}
@@ -253,6 +358,41 @@ export function IngredientsPage() {
           ))}
         </div>
       )}
+
+      <Sheet
+        open={!!buyTarget}
+        onClose={() => setBuyTarget(null)}
+        title="加入买菜单"
+        description={
+          buyTarget
+            ? `「${buyTarget.name}」会加进这趟买菜单，买菜的人一眼就能看到。`
+            : undefined
+        }
+      >
+        <div className="space-y-4 pb-2">
+          <FormField label="数量 / 备注" hint="选填">
+            <input
+              className={inputClass}
+              value={buyNoteInput}
+              onChange={(event) => setBuyNoteInput(event.target.value)}
+              placeholder="买多少？比如 2 斤、一板"
+              maxLength={60}
+            />
+          </FormField>
+          <div className="space-y-2">
+            <Button
+              block
+              loading={addShopping.isPending}
+              onClick={() => void handleMarkNeedBuy()}
+            >
+              加入买菜单
+            </Button>
+            <Button block variant="ghost" onClick={() => setBuyTarget(null)}>
+              取消
+            </Button>
+          </div>
+        </div>
+      </Sheet>
 
       <Sheet
         open={sheetOpen}

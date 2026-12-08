@@ -44,14 +44,6 @@ export const INGREDIENT_CATEGORY_LABELS: Record<IngredientCategory, string> = {
   OTHER: '其他',
 };
 
-export const MEAL_TYPES = ['LUNCH', 'DINNER'] as const;
-export type MealType = (typeof MEAL_TYPES)[number];
-
-export const MEAL_TYPE_LABELS: Record<MealType, string> = {
-  LUNCH: '午餐',
-  DINNER: '晚餐',
-};
-
 export const ORDER_STATUSES = ['PENDING', 'COOKED', 'CANCELLED'] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
@@ -61,8 +53,23 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   CANCELLED: '已取消',
 };
 
+export const ORDER_ITEM_STATUSES = ['PENDING', 'COOKED', 'CANCELLED'] as const;
+export type OrderItemStatus = (typeof ORDER_ITEM_STATUSES)[number];
+
+export const ORDER_ITEM_STATUS_LABELS: Record<OrderItemStatus, string> = {
+  PENDING: '待做',
+  COOKED: '做了',
+  CANCELLED: '没做',
+};
+
 export const MEMBER_ROLES = ['OWNER', 'MEMBER'] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+export const SHOPPING_ORDER_STATUSES = ['OPEN', 'COMPLETED'] as const;
+export type ShoppingOrderStatus = (typeof SHOPPING_ORDER_STATUSES)[number];
+
+export const SHOPPING_ITEM_STATUSES = ['PENDING', 'BOUGHT'] as const;
+export type ShoppingItemStatus = (typeof SHOPPING_ITEM_STATUSES)[number];
 
 export const WISH_STATUSES = ['OPEN', 'DONE'] as const;
 export type WishStatus = (typeof WISH_STATUSES)[number];
@@ -161,6 +168,9 @@ export interface IngredientDto {
   category: IngredientCategory | null;
   defaultUnit: string | null;
   note: string | null;
+  needsBuy: boolean;
+  buyNote: string | null;
+  pendingShoppingItemId: string | null;
   usageCount: number;
   createdBy: UserBriefDto;
   createdAt: string;
@@ -174,14 +184,13 @@ export interface OrderItemDto {
   id: string;
   dishId: string;
   note: string | null;
+  status: OrderItemStatus;
   dish: DishBriefDto;
 }
 
 export interface OrderDto {
   id: string;
   requester: UserBriefDto;
-  mealDate: string;
-  mealType: MealType;
   note: string | null;
   status: OrderStatus;
   items: OrderItemDto[];
@@ -206,10 +215,41 @@ export interface MostCookedDto {
   count: number;
 }
 
+export interface ShoppingBriefDto {
+  id: string;
+  name: string;
+  buyNote: string | null;
+}
+
+export interface ShoppingItemDto {
+  id: string;
+  ingredientId: string | null;
+  name: string;
+  buyNote: string | null;
+  status: ShoppingItemStatus;
+  addedBy: UserBriefDto;
+  boughtBy: UserBriefDto | null;
+  boughtAt: string | null;
+}
+
+export interface ShoppingListDto {
+  id: string;
+  status: ShoppingOrderStatus;
+  createdAt: string;
+  completedAt: string | null;
+  createdBy: UserBriefDto;
+  completedBy: UserBriefDto | null;
+  items: ShoppingItemDto[];
+}
+
+export interface ShoppingCurrentDto {
+  list: ShoppingListDto | null;
+}
+
 export interface HomeDto {
   today: string;
-  tomorrow: string;
   pendingOrders: OrderDto[];
+  shoppingItems: ShoppingBriefDto[];
   longTimeNoEat: DishDto[];
   recentlyAdded: DishDto[];
   mostCookedThisMonth: MostCookedDto[];
@@ -223,8 +263,6 @@ export interface CreateOrderItemPayload {
 }
 
 export interface CreateOrderPayload {
-  mealDate: string;
-  mealType: MealType;
   note?: string;
   items: CreateOrderItemPayload[];
 }

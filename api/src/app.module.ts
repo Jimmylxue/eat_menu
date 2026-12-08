@@ -13,6 +13,7 @@ import { HomeModule } from './modules/home/home.module.js';
 import { IngredientsModule } from './modules/ingredients/ingredients.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
 import { SecurityModule } from './modules/security.module.js';
+import { ShoppingModule } from './modules/shopping/shopping.module.js';
 import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { WishesModule } from './modules/wishes/wishes.module.js';
 
@@ -37,6 +38,7 @@ import { WishesModule } from './modules/wishes/wishes.module.js';
     DishesModule,
     IngredientsModule,
     OrdersModule,
+    ShoppingModule,
     WishesModule,
     HomeModule,
     UploadsModule,

@@ -207,59 +207,61 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="mt-5 overflow-hidden rounded-[24px] border border-[#eadccb]/75 bg-paper px-1.5">
-        <Link
-          to="/ingredients"
-          className="flex items-center gap-3 rounded-[20px] px-3.5 py-3.5 transition hover:bg-[#fdf7ef]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-apricot-soft text-[#b57638]">
-            <Carrot className="h-4 w-4" />
-          </span>
-          <span className="flex-1 text-[14px] font-medium text-ink">
-            食材库
-          </span>
-          <ChevronRight className="h-4 w-4 text-muted" />
-        </Link>
-        <Link
-          to="/wishes"
-          className="flex items-center gap-3 rounded-[20px] px-3.5 py-3.5 transition hover:bg-[#fdf7ef]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand-deep">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <span className="flex-1 text-[14px] font-medium text-ink">
-            想吃清单
-          </span>
-          <ChevronRight className="h-4 w-4 text-muted" />
-        </Link>
-        <button
-          type="button"
-          onClick={() => {
-            setPasswordOpen(true);
-            setPasswordError(null);
-          }}
-          className="flex w-full items-center gap-3 rounded-[20px] px-3.5 py-3.5 text-left transition hover:bg-[#fdf7ef]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3eadf] text-[#8a7764]">
-            <KeyRound className="h-4 w-4" />
-          </span>
-          <span className="flex-1 text-[14px] font-medium text-ink">
-            修改密码
-          </span>
-          <ChevronRight className="h-4 w-4 text-muted" />
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleLogout()}
-          className="flex w-full items-center gap-3 rounded-[20px] px-3.5 py-3.5 text-left transition hover:bg-[#fdf7ef]"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3eadf] text-[#a65a45]">
-            <LogOut className="h-4 w-4" />
-          </span>
-          <span className="flex-1 text-[14px] font-medium text-[#a65a45]">
-            退出登录
-          </span>
-        </button>
+      <section className="mt-5 px-5">
+        <div className="overflow-hidden rounded-[24px] border border-[#eadccb]/75 bg-paper px-1.5">
+          <Link
+            to="/ingredients"
+            className="flex items-center gap-3 rounded-[20px] px-3.5 py-3.5 transition hover:bg-[#fdf7ef]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-apricot-soft text-[#b57638]">
+              <Carrot className="h-4 w-4" />
+            </span>
+            <span className="flex-1 text-[14px] font-medium text-ink">
+              食材库
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted" />
+          </Link>
+          <Link
+            to="/wishes"
+            className="flex items-center gap-3 rounded-[20px] px-3.5 py-3.5 transition hover:bg-[#fdf7ef]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand-deep">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <span className="flex-1 text-[14px] font-medium text-ink">
+              想吃清单
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setPasswordOpen(true);
+              setPasswordError(null);
+            }}
+            className="flex w-full items-center gap-3 rounded-[20px] px-3.5 py-3.5 text-left transition hover:bg-[#fdf7ef]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3eadf] text-[#8a7764]">
+              <KeyRound className="h-4 w-4" />
+            </span>
+            <span className="flex-1 text-[14px] font-medium text-ink">
+              修改密码
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="flex w-full items-center gap-3 rounded-[20px] px-3.5 py-3.5 text-left transition hover:bg-[#fdf7ef]"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3eadf] text-[#a65a45]">
+              <LogOut className="h-4 w-4" />
+            </span>
+            <span className="flex-1 text-[14px] font-medium text-[#a65a45]">
+              退出登录
+            </span>
+          </button>
+        </div>
       </section>
 
       <div className="mt-8 text-center text-[11px] text-[#b5a493]">

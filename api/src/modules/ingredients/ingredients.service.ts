@@ -11,6 +11,7 @@ import { isDuplicateEntry } from '../../common/db-errors.js';
 import {
   DishIngredient,
   Ingredient,
+  ShoppingItem,
 } from '../../entities/index.js';
 import type {
   CreateIngredientDto,
@@ -25,6 +26,8 @@ export class IngredientsService {
     private readonly ingredients: Repository<Ingredient>,
     @InjectRepository(DishIngredient)
     private readonly links: Repository<DishIngredient>,
+    @InjectRepository(ShoppingItem)
+    private readonly shoppingItems: Repository<ShoppingItem>,
   ) {}
 
   async list(
@@ -53,7 +56,10 @@ export class IngredientsService {
       .getMany();
 
     const counts = await this.usageCounts(familyId);
-    return rows.map((row) => this.toDto(row, counts.get(row.id) ?? 0));
+    const pending = await this.pendingShoppingMap(familyId);
+    return rows.map((row) =>
+      this.toDto(row, counts.get(row.id) ?? 0, pending.get(row.id) ?? null),
+    );
   }
 
   async create(
@@ -136,7 +142,29 @@ export class IngredientsService {
     });
     if (!ingredient) throw new NotFoundException('食材不存在');
     const counts = await this.usageCounts(familyId);
-    return this.toDto(ingredient, counts.get(ingredient.id) ?? 0);
+    const pending = await this.pendingShoppingMap(familyId);
+    return this.toDto(
+      ingredient,
+      counts.get(ingredient.id) ?? 0,
+      pending.get(ingredient.id) ?? null,
+    );
+  }
+
+  private async pendingShoppingMap(
+    familyId: string,
+  ): Promise<Map<string, ShoppingItem>> {
+    const rows = await this.shoppingItems
+      .createQueryBuilder('item')
+      .innerJoin('item.order', 'order')
+      .where('order.familyId = :familyId', { familyId })
+      .andWhere('order.status = :open', { open: 'OPEN' })
+      .andWhere('item.status = :pending', { pending: 'PENDING' })
+      .getMany();
+    return new Map(
+      rows
+        .filter((row) => row.ingredientId !== null)
+        .map((row) => [row.ingredientId as string, row]),
+    );
   }
 
   private async usageCounts(familyId: string): Promise<Map<string, number>> {
@@ -152,13 +180,20 @@ export class IngredientsService {
     return new Map(raw.map((row) => [row.ingredientId, Number(row.count)]));
   }
 
-  private toDto(ingredient: Ingredient, usageCount: number): IngredientDto {
+  private toDto(
+    ingredient: Ingredient,
+    usageCount: number,
+    pendingShopping: ShoppingItem | null,
+  ): IngredientDto {
     return {
       id: ingredient.id,
       name: ingredient.name,
       category: ingredient.category,
       defaultUnit: ingredient.defaultUnit,
       note: ingredient.note,
+      needsBuy: pendingShopping !== null,
+      buyNote: pendingShopping ? pendingShopping.buyNote : null,
+      pendingShoppingItemId: pendingShopping ? pendingShopping.id : null,
       usageCount,
       createdBy: toUserBrief(ingredient.createdBy),
       createdAt: ingredient.createdAt.toISOString(),

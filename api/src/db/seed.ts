@@ -12,6 +12,8 @@ import {
   Ingredient,
   MealOrder,
   OrderItem,
+  ShoppingItem,
+  ShoppingOrder,
   User,
   Wish,
 } from '../entities/index.js';
@@ -21,6 +23,7 @@ interface IngredientSeed {
   name: string;
   category: IngredientCategory;
   unit: string;
+  buyNote?: string;
 }
 
 interface DishSeed {
@@ -40,7 +43,7 @@ interface DishSeed {
 
 const INGREDIENTS: IngredientSeed[] = [
   { key: 'tomato', name: '番茄', category: 'VEGETABLE', unit: '个' },
-  { key: 'egg', name: '鸡蛋', category: 'EGG_DAIRY', unit: '个' },
+  { key: 'egg', name: '鸡蛋', category: 'EGG_DAIRY', unit: '个', buyNote: '买一板' },
   { key: 'pork', name: '五花肉', category: 'MEAT', unit: '克' },
   { key: 'rockSugar', name: '冰糖', category: 'CONDIMENT', unit: '克' },
   { key: 'soy', name: '生抽', category: 'CONDIMENT', unit: '勺' },
@@ -56,7 +59,7 @@ const INGREDIENTS: IngredientSeed[] = [
   { key: 'cucumber', name: '黄瓜', category: 'VEGETABLE', unit: '根' },
   { key: 'snowFungus', name: '银耳', category: 'OTHER', unit: '朵' },
   { key: 'lotusSeed', name: '莲子', category: 'OTHER', unit: '克' },
-  { key: 'cola', name: '可乐', category: 'OTHER', unit: '罐' },
+  { key: 'cola', name: '可乐', category: 'OTHER', unit: '罐', buyNote: '再买两罐' },
   { key: 'wings', name: '鸡翅', category: 'MEAT', unit: '个' },
 ];
 
@@ -308,9 +311,7 @@ async function main(): Promise<void> {
         manager.create(MealOrder, {
           familyId: family.id,
           requesterId: userB.id,
-          mealDate: today,
-          mealType: 'DINNER',
-          note: '今晚想吃清淡一点',
+          note: '想吃清淡一点',
           status: 'PENDING',
         }),
       );
@@ -319,11 +320,13 @@ async function main(): Promise<void> {
           orderId: dinnerTonight.id,
           dishId: tomatoEgg.id,
           note: '多放点番茄',
+          status: 'PENDING' as const,
         },
         {
           orderId: dinnerTonight.id,
           dishId: soup.id,
           note: null,
+          status: 'PENDING' as const,
         },
       ]);
 
@@ -331,8 +334,6 @@ async function main(): Promise<void> {
         manager.create(MealOrder, {
           familyId: family.id,
           requesterId: userA.id,
-          mealDate: addDays(today, 1),
-          mealType: 'LUNCH',
           note: null,
           status: 'PENDING',
         }),
@@ -342,11 +343,13 @@ async function main(): Promise<void> {
           orderId: lunchTomorrow.id,
           dishId: pork.id,
           note: '少放点糖',
+          status: 'PENDING' as const,
         },
         {
           orderId: lunchTomorrow.id,
           dishId: greens.id,
           note: null,
+          status: 'PENDING' as const,
         },
       ]);
 
@@ -354,8 +357,6 @@ async function main(): Promise<void> {
         manager.create(MealOrder, {
           familyId: family.id,
           requesterId: userB.id,
-          mealDate: addDays(today, 1),
-          mealType: 'DINNER',
           note: '想喝点汤',
           status: 'PENDING',
         }),
@@ -365,11 +366,13 @@ async function main(): Promise<void> {
           orderId: dinnerTomorrow.id,
           dishId: colaChicken.id,
           note: '甜甜的',
+          status: 'PENDING' as const,
         },
         {
           orderId: dinnerTomorrow.id,
           dishId: cucumber.id,
           note: null,
+          status: 'PENDING' as const,
         },
       ]);
 
@@ -391,6 +394,34 @@ async function main(): Promise<void> {
           acceptedDishId: null,
         }),
       ]);
+
+      const shoppingSeeds = INGREDIENTS.filter((seed) => seed.buyNote);
+      if (shoppingSeeds.length > 0) {
+        const shoppingOrder = await manager.save(
+          manager.create(ShoppingOrder, {
+            familyId: family.id,
+            status: 'OPEN',
+            createdById: userB.id,
+          }),
+        );
+        await manager.insert(
+          ShoppingItem,
+          shoppingSeeds.map((seed) => {
+            const ingredient = ingredientMap.get(seed.key);
+            if (!ingredient) {
+              throw new Error(`缺少演示食材：${seed.key}`);
+            }
+            return {
+              orderId: shoppingOrder.id,
+              ingredientId: ingredient.id,
+              name: ingredient.name,
+              buyNote: seed.buyNote ?? null,
+              status: 'PENDING' as const,
+              createdById: userB.id,
+            };
+          }),
+        );
+      }
     });
 
     console.log('演示数据已经准备好：');

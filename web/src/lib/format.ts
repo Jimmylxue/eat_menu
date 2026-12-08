@@ -1,10 +1,8 @@
 import {
   DISH_CATEGORY_LABELS,
   INGREDIENT_CATEGORY_LABELS,
-  MEAL_TYPE_LABELS,
   type DishCategory,
   type IngredientCategory,
-  type MealType,
 } from '@eatmenu/shared';
 
 const TIME_ZONE = 'Asia/Shanghai';
@@ -106,10 +104,6 @@ export function ingredientCategoryLabel(
   category: IngredientCategory | null,
 ): string {
   return category ? INGREDIENT_CATEGORY_LABELS[category] : '其他';
-}
-
-export function mealTypeLabel(mealType: MealType): string {
-  return MEAL_TYPE_LABELS[mealType];
 }
 
 export function imageUrl(imagePath: string | null): string | null {

@@ -11,6 +11,18 @@ interface Palette {
   leaf: string;
 }
 
+type Motif =
+  | DishCategory
+  | 'FISH'
+  | 'RIBS'
+  | 'BEEF'
+  | 'CHICKEN'
+  | 'SHRIMP'
+  | 'EGG'
+  | 'TOFU'
+  | 'DUMPLING'
+  | 'NOODLE';
+
 const PALETTES: Palette[] = [
   {
     bg: '#F7E3D7',
@@ -76,14 +88,604 @@ function hashString(value: string): number {
   return hash;
 }
 
+const MOTIF_RULES: Array<[Motif, RegExp]> = [
+  ['FISH', /鱼(?!香)/],
+  ['RIBS', /排骨|肋排/],
+  ['BEEF', /牛/],
+  ['CHICKEN', /鸡(?!蛋)/],
+  ['SHRIMP', /虾|蟹/],
+  ['TOFU', /豆腐/],
+  ['DUMPLING', /饺|馄饨|云吞|馒头|烧麦|小笼包|灌汤包/],
+  ['NOODLE', /面(?!包)|米线|河粉|粉条|粉丝/],
+  ['EGG', /蛋/],
+];
+
+function motifOf(category: DishCategory, name: string): Motif {
+  if (category === 'SOUP' || category === 'DESSERT') return category;
+  for (const [motif, pattern] of MOTIF_RULES) {
+    if (pattern.test(name)) return motif;
+  }
+  return category;
+}
+
+function Dumpling({
+  transform,
+  fill,
+  stroke,
+}: {
+  transform: string;
+  fill: string;
+  stroke: string;
+}) {
+  return (
+    <g transform={transform}>
+      <path
+        d="M-28 0c0-15 13-26 28-26s28 11 28 26c-9 7-47 7-56 0Z"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth="2.5"
+      />
+      <path
+        d="M-18-20c2 4 3 7 3 11M-2-26c2 4 2 8 2 13M14-24c1 4 1 8 0 12"
+        stroke={stroke}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </g>
+  );
+}
+
 function FoodShapes({
-  category,
+  motif,
   palette,
 }: {
-  category: DishCategory;
+  motif: Motif;
   palette: Palette;
 }) {
-  switch (category) {
+  switch (motif) {
+    case 'FISH':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="150"
+            rx="66"
+            ry="17"
+            fill={palette.foodDeep}
+            opacity="0.28"
+          />
+          <path d="M205 138l28-21-6 21 6 21-28-21Z" fill={palette.foodDeep} />
+          <path
+            d="M98 138c10-20 34-29 58-27 24 2 42 12 52 27-10 15-28 25-52 27-24 2-48-7-58-27Z"
+            fill={palette.food}
+          />
+          <path
+            d="M120 122c-4 10-4 22 0 32"
+            stroke={palette.foodDeep}
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.5"
+          />
+          <circle cx="110" cy="134" r="3.6" fill="#FFF6E8" />
+          <circle cx="110.5" cy="134" r="1.6" fill={palette.foodDeep} />
+          <path
+            d="M140 120c-3 12-3 24 0 36M160 117c-3 14-3 28 0 42M180 120c-3 12-3 26 0 38"
+            stroke="#F6D3B6"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.6"
+          />
+          <path
+            d="M130 114c10-6 20-8 30-6M170 112c8-2 15 0 21 3"
+            stroke={palette.leaf}
+            strokeWidth="4"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <circle cx="150" cy="110" r="3" fill={palette.accent} />
+          <circle cx="192" cy="116" r="2.6" fill={palette.accent} />
+        </g>
+      );
+    case 'RIBS':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="150"
+            rx="64"
+            ry="18"
+            fill={palette.foodDeep}
+            opacity="0.28"
+          />
+          <g transform="rotate(-6 136 128)">
+            <rect
+              x="108"
+              y="116"
+              width="56"
+              height="24"
+              rx="11"
+              fill={palette.food}
+            />
+            <circle cx="106" cy="128" r="7" fill="#F7EBDD" />
+            <circle
+              cx="106"
+              cy="128"
+              r="3.2"
+              fill={palette.foodDeep}
+              opacity="0.35"
+            />
+            <path
+              d="M122 122c8-3 16-3 24-1"
+              stroke="#F3C7A8"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.6"
+            />
+          </g>
+          <g transform="rotate(4 166 140)">
+            <rect
+              x="136"
+              y="128"
+              width="58"
+              height="25"
+              rx="12"
+              fill={palette.foodDeep}
+            />
+            <circle cx="192" cy="140" r="7" fill="#F7EBDD" />
+            <circle
+              cx="192"
+              cy="140"
+              r="3.2"
+              fill={palette.foodDeep}
+              opacity="0.35"
+            />
+            <path
+              d="M152 134c8-3 16-3 24-1"
+              stroke="#F3C7A8"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.5"
+            />
+          </g>
+          <g transform="rotate(-3 178 118)">
+            <rect
+              x="156"
+              y="106"
+              width="52"
+              height="22"
+              rx="10"
+              fill={palette.food}
+            />
+            <circle cx="204" cy="117" r="6.5" fill="#F7EBDD" />
+            <path
+              d="M168 112c7-2 14-2 21 0"
+              stroke="#F3C7A8"
+              strokeWidth="3"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.55"
+            />
+          </g>
+          <circle cx="128" cy="110" r="2.2" fill="#FFF6E8" />
+          <circle cx="172" cy="102" r="2" fill="#FFF6E8" />
+          <path
+            d="M106 150c4-6 9-9 15-10M214 144c-3-6-8-9-14-11"
+            stroke={palette.leaf}
+            strokeWidth="4"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      );
+    case 'BEEF':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="160"
+            rx="70"
+            ry="14"
+            fill={palette.foodDeep}
+            opacity="0.24"
+          />
+          <path
+            d="M102 128c0 28 26 42 58 42s58-14 58-42H102Z"
+            fill={palette.plate}
+          />
+          <path
+            d="M116 140c6 14 23 23 44 23s38-9 44-23"
+            stroke={palette.bg}
+            strokeWidth="6"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.6"
+          />
+          <path
+            d="M106 128c6-15 27-24 54-24s48 9 54 24c-12 7-96 7-108 0Z"
+            fill={palette.foodDeep}
+          />
+          <rect
+            x="124"
+            y="102"
+            width="25"
+            height="18"
+            rx="6"
+            fill={palette.foodDeep}
+            transform="rotate(-8 136 111)"
+          />
+          <rect
+            x="148"
+            y="98"
+            width="23"
+            height="17"
+            rx="6"
+            fill="#F6D9B8"
+            transform="rotate(6 159 106)"
+          />
+          <rect
+            x="170"
+            y="103"
+            width="23"
+            height="17"
+            rx="6"
+            fill={palette.food}
+            transform="rotate(-4 181 111)"
+          />
+          <circle cx="142" cy="96" r="4.2" fill={palette.accent} />
+          <circle cx="180" cy="95" r="3.8" fill={palette.accent} />
+          <path
+            d="M112 116c5-5 12-8 19-9"
+            stroke="#F3C7A8"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.5"
+          />
+        </g>
+      );
+    case 'CHICKEN':
+      return (
+        <g>
+          <ellipse
+            cx="150"
+            cy="152"
+            rx="58"
+            ry="16"
+            fill={palette.foodDeep}
+            opacity="0.26"
+          />
+          <path
+            d="M175 143 205 164"
+            stroke="#F7EBDD"
+            strokeWidth="13"
+            strokeLinecap="round"
+          />
+          <circle cx="209" cy="167" r="8" fill="#F7EBDD" />
+          <circle cx="202" cy="172" r="5.5" fill="#F7EBDD" />
+          <ellipse
+            cx="138"
+            cy="120"
+            rx="44"
+            ry="31"
+            fill={palette.food}
+            transform="rotate(-22 138 120)"
+          />
+          <path
+            d="M158 136c9 7 17 11 22 12-2 6-9 10-17 9-7-1-12-5-14-10Z"
+            fill={palette.food}
+          />
+          <path
+            d="M110 102c10-10 24-15 38-14"
+            stroke="#F3C7A8"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.65"
+          />
+          <path
+            d="M112 136c10-6 23-7 34-3"
+            stroke={palette.foodDeep}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.3"
+          />
+          <circle cx="150" cy="103" r="2.4" fill="#FFF6E8" />
+          <circle cx="166" cy="114" r="2.2" fill="#FFF6E8" />
+          <path
+            d="M102 148c4-6 9-10 16-12"
+            stroke={palette.leaf}
+            strokeWidth="4"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      );
+    case 'SHRIMP':
+      return (
+        <g>
+          <ellipse
+            cx="158"
+            cy="142"
+            rx="56"
+            ry="16"
+            fill={palette.foodDeep}
+            opacity="0.24"
+          />
+          <path
+            d="M112 156c-24-8-35-30-27-50 7-18 27-27 46-21"
+            stroke={palette.food}
+            strokeWidth="20"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M112 156c-24-8-35-30-27-50 7-18 27-27 46-21"
+            stroke={palette.foodDeep}
+            strokeWidth="7"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.18"
+          />
+          <path
+            d="M100 128c6 3 12 3 18 1M110 110c5 2 11 1 15-1M126 97c5 0 9-2 13-5"
+            stroke="#F7D9C4"
+            strokeWidth="3"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.85"
+          />
+          <ellipse
+            cx="134"
+            cy="86"
+            rx="13"
+            ry="10"
+            fill={palette.foodDeep}
+            transform="rotate(-32 134 86)"
+          />
+          <circle cx="138.5" cy="83.5" r="2.2" fill="#FFF6E8" />
+          <path
+            d="M129 78c-3-5-6-8-10-10M142 74c0-5 2-9 4-12"
+            stroke={palette.foodDeep}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.55"
+          />
+          <path
+            d="M112 158l-16 4 9 9-10 8 18-1Z"
+            fill={palette.foodDeep}
+          />
+          <circle cx="176" cy="118" r="2.4" fill={palette.leaf} />
+          <circle cx="186" cy="132" r="2.1" fill={palette.leaf} />
+        </g>
+      );
+    case 'EGG':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="150"
+            rx="64"
+            ry="18"
+            fill={palette.foodDeep}
+            opacity="0.24"
+          />
+          <circle cx="121" cy="136" r="10" fill={palette.food} />
+          <circle cx="199" cy="134" r="9" fill={palette.foodDeep} />
+          <path
+            d="M117 132c3-2 6-2 9 0M195 130c2-2 5-2 8 0"
+            stroke="#F1C4AC"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.8"
+          />
+          <path
+            d="M118 139c-14-10-12-27 4-34 10-5 18-2 26 0 6-12 24-16 34-6 5 5 6 10 5 15 12 2 20 12 17 22-4 12-18 17-30 14-6 8-18 10-27 5-8-4-10-11-9-16-8 3-16 2-20 0Z"
+            fill="#FFF8EC"
+          />
+          <circle cx="162" cy="123" r="13" fill={palette.accent} />
+          <circle cx="157" cy="118" r="4" fill="#FBE3B8" opacity="0.9" />
+          <circle cx="146" cy="145" r="2.4" fill={palette.leaf} />
+          <circle cx="174" cy="144" r="2.2" fill={palette.leaf} />
+        </g>
+      );
+    case 'TOFU':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="149"
+            rx="64"
+            ry="18"
+            fill={palette.foodDeep}
+            opacity="0.26"
+          />
+          <ellipse
+            cx="160"
+            cy="138"
+            rx="58"
+            ry="17"
+            fill={palette.food}
+            opacity="0.9"
+          />
+          <g transform="rotate(-6 130 127)">
+            <rect
+              x="112"
+              y="112"
+              width="36"
+              height="30"
+              rx="7"
+              fill="#FFF7E7"
+            />
+            <rect
+              x="112"
+              y="136"
+              width="36"
+              height="8"
+              rx="4"
+              fill={palette.foodDeep}
+              opacity="0.35"
+            />
+          </g>
+          <g transform="rotate(5 167 122)">
+            <rect
+              x="148"
+              y="102"
+              width="38"
+              height="32"
+              rx="7"
+              fill="#FFFBEF"
+            />
+            <rect
+              x="148"
+              y="128"
+              width="38"
+              height="8"
+              rx="4"
+              fill={palette.foodDeep}
+              opacity="0.35"
+            />
+          </g>
+          <g transform="rotate(-3 196 134)">
+            <rect
+              x="180"
+              y="120"
+              width="34"
+              height="28"
+              rx="7"
+              fill="#FFF7E7"
+            />
+            <rect
+              x="180"
+              y="142"
+              width="34"
+              height="7"
+              rx="3.5"
+              fill={palette.foodDeep}
+              opacity="0.35"
+            />
+          </g>
+          <circle cx="150" cy="143" r="2.2" fill={palette.foodDeep} />
+          <circle cx="170" cy="145" r="2" fill={palette.foodDeep} />
+          <circle cx="188" cy="148" r="2.2" fill={palette.foodDeep} />
+          <path
+            d="M126 96c8-4 16-5 24-3"
+            stroke={palette.leaf}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      );
+    case 'DUMPLING':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="148"
+            rx="66"
+            ry="18"
+            fill={palette.foodDeep}
+            opacity="0.24"
+          />
+          <Dumpling
+            transform="translate(134 146) rotate(-6)"
+            fill="#FFFAEC"
+            stroke={palette.accent}
+          />
+          <Dumpling
+            transform="translate(190 142) rotate(5)"
+            fill="#FFF6E2"
+            stroke={palette.accent}
+          />
+          <Dumpling
+            transform="translate(162 126) rotate(-1)"
+            fill="#FFFBEF"
+            stroke={palette.food}
+          />
+          <circle cx="120" cy="108" r="2.4" fill={palette.leaf} />
+          <circle cx="206" cy="118" r="2.2" fill={palette.leaf} />
+          <path
+            d="M96 124c4-6 9-9 15-10"
+            stroke={palette.leaf}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.8"
+          />
+        </g>
+      );
+    case 'NOODLE':
+      return (
+        <g>
+          <ellipse
+            cx="160" cy="158"
+            rx="70"
+            ry="15"
+            fill={palette.foodDeep}
+            opacity="0.24"
+          />
+          <path
+            d="M100 126c0 32 27 48 60 48s60-16 60-48H100Z"
+            fill={palette.plate}
+          />
+          <path
+            d="M114 140c6 17 24 27 46 27s40-10 46-27"
+            stroke={palette.bg}
+            strokeWidth="6"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.6"
+          />
+          <ellipse
+            cx="160"
+            cy="126"
+            rx="58"
+            ry="16"
+            fill={palette.accent}
+            opacity="0.35"
+          />
+          <path
+            d="M112 124c8-6 18-6 26 0 8 6 18 6 26 0 8-6 18-6 26 0"
+            stroke="#FBEBD2"
+            strokeWidth="5"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M118 115c7-5 16-5 23 0 7 5 16 5 23 0 7-5 16-5 23 0"
+            stroke="#FFF6E4"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.9"
+          />
+          <circle cx="192" cy="110" r="9" fill="#FFF8EC" />
+          <circle cx="192" cy="110" r="4.5" fill={palette.accent} />
+          <path
+            d="M126 106c4-4 9-6 14-6"
+            stroke={palette.leaf}
+            strokeWidth="4"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M168 100c4-3 8-4 13-4"
+            stroke={palette.leaf}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+            opacity="0.85"
+          />
+        </g>
+      );
     case 'MEAT':
       return (
         <g>
@@ -344,6 +946,7 @@ export function DishPlaceholder({
 }) {
   const palette = PALETTES[hashString(name) % PALETTES.length];
   const tilt = (hashString(name) % 7) - 3;
+  const motif = motifOf(category, name);
 
   return (
     <svg
@@ -399,7 +1002,7 @@ export function DishPlaceholder({
           fill={palette.bg}
           opacity="0.55"
         />
-        <FoodShapes category={category} palette={palette} />
+        <FoodShapes motif={motif} palette={palette} />
       </g>
 
       <path

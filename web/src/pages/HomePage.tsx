@@ -6,63 +6,52 @@ import {
   Copy,
   Flame,
   Plus,
+  ShoppingBasket,
   Sparkles,
   UsersRound,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { OrderDto } from '@eatmenu/shared';
+import type { HomeDto } from '@eatmenu/shared';
 import { useHome, useMe } from '../api/hooks';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { DishCard } from '../components/DishCard';
+import { DishImage } from '../components/DishImage';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
 import { PageSpinner, SkeletonCard } from '../components/Loading';
 import { useBasket } from '../lib/basket';
 import { copyText } from '../lib/clipboard';
-import {
-  dateHeading,
-  dayGreeting,
-  mealDateLabel,
-  mealTypeLabel,
-} from '../lib/format';
+import { dateHeading, dayGreeting } from '../lib/format';
 
-function groupOrders(orders: OrderDto[]) {
-  const groups = new Map<string, OrderDto[]>();
+function pendingDishesOf(orders: HomeDto['pendingOrders']) {
+  const dishes = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      category: HomeDto['longTimeNoEat'][number]['category'];
+      imagePath: string | null;
+      requesters: string[];
+    }
+  >();
   for (const order of orders) {
-    const key = `${order.mealDate}|${order.mealType}`;
-    const current = groups.get(key) ?? [];
-    current.push(order);
-    groups.set(key, current);
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => {
-      const [dateA, mealA] = a.split('|');
-      const [dateB, mealB] = b.split('|');
-      if (dateA !== dateB) return dateA.localeCompare(dateB);
-      return (mealA === 'LUNCH' ? 0 : 1) - (mealB === 'LUNCH' ? 0 : 1);
-    })
-    .map(([key, groupOrders]) => {
-      const [mealDate, mealType] = key.split('|') as [
-        string,
-        'LUNCH' | 'DINNER',
-      ];
-      const dishNames = new Set(
-        groupOrders.flatMap((order) =>
-          order.items.map((item) => item.dish.name),
-        ),
-      );
-      const requesters = new Set(
-        groupOrders.map((order) => order.requester.nickname),
-      );
-      return {
-        key,
-        mealDate,
-        mealType,
-        dishNames: [...dishNames],
-        requesters: [...requesters],
+    for (const item of order.items) {
+      if (item.status !== 'PENDING') continue;
+      const entry = dishes.get(item.dishId) ?? {
+        id: item.dishId,
+        name: item.dish.name,
+        category: item.dish.category,
+        imagePath: item.dish.imagePath,
+        requesters: [],
       };
-    });
+      if (!entry.requesters.includes(order.requester.nickname)) {
+        entry.requesters.push(order.requester.nickname);
+      }
+      dishes.set(item.dishId, entry);
+    }
+  }
+  return [...dishes.values()];
 }
 
 export function HomePage() {
@@ -71,8 +60,8 @@ export function HomePage() {
   const home = useHome();
   const basket = useBasket();
 
-  const groups = useMemo(
-    () => (home.data ? groupOrders(home.data.pendingOrders) : []),
+  const pendingDishes = useMemo(
+    () => (home.data ? pendingDishesOf(home.data.pendingOrders) : []),
     [home.data],
   );
 
@@ -166,14 +155,15 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mt-7 px-5">
-        <div className="mb-3 flex items-end justify-between">
+      <section className="mt-7">
+        <div className="mb-3 flex items-end justify-between px-5">
           <div>
-            <h2 className="text-[18px] font-semibold tracking-tight text-ink">
-              接下来的餐桌
+            <h2 className="flex items-center gap-1.5 text-[18px] font-semibold tracking-tight text-ink">
+              <ChefHat className="h-4 w-4 text-[#c26a3f]" />
+              大家想吃的菜
             </h2>
             <p className="mt-0.5 text-[12px] text-muted">
-              今天和明天已经点好的菜
+              点好的菜都在这里，做饭的人挑着做
             </p>
           </div>
           <Link
@@ -185,57 +175,80 @@ export function HomePage() {
           </Link>
         </div>
 
-        {groups.length > 0 ? (
-          <div className="space-y-2.5">
-            {groups.map((group) => (
-              <div
-                key={group.key}
-                className="rounded-[22px] border border-[#eadccb]/75 bg-paper px-4 py-3.5 shadow-[0_8px_22px_-20px_rgba(70,45,28,0.5)]"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-8 min-w-[52px] items-center justify-center rounded-xl bg-brand-soft px-2 text-[12px] font-semibold text-brand-deep">
-                      {mealDateLabel(group.mealDate, data.today)}
-                    </span>
-                    <span className="text-[13px] font-semibold text-ink">
-                      {mealTypeLabel(group.mealType)}
-                    </span>
+        {pendingDishes.length > 0 ? (
+          <div className="no-scrollbar flex gap-3 overflow-x-auto px-5 pb-1">
+            {pendingDishes.map((dish) => (
+              <div key={dish.id} className="w-[148px] shrink-0">
+                <Link
+                  to={`/dishes/${dish.id}`}
+                  className="block overflow-hidden rounded-[20px] border border-[#eadccb]/70 bg-paper shadow-[0_8px_20px_-14px_rgba(70,45,28,0.4)] transition active:scale-[0.98]"
+                >
+                  <DishImage
+                    category={dish.category}
+                    name={dish.name}
+                    imagePath={dish.imagePath}
+                    className="aspect-[5/4] w-full"
+                  />
+                  <div className="px-3 pb-3 pt-2">
+                    <p className="truncate text-[14px] font-semibold text-ink">
+                      {dish.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted">
+                      {dish.requesters.join('、')} 点的
+                    </p>
                   </div>
-                  <span className="text-[11px] text-muted">
-                    {group.requesters.join('、')} 点的
-                  </span>
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {group.dishNames.map((name) => (
-                    <span
-                      key={name}
-                      className="rounded-full bg-[#f5eee3] px-2.5 py-1 text-[12px] text-ink-soft"
-                    >
-                      {name}
-                    </span>
-                  ))}
-                </div>
+                </Link>
               </div>
             ))}
           </div>
         ) : (
-          <Link to="/dishes" className="block">
-            <div className="flex items-center gap-3 rounded-[22px] border border-dashed border-[#dfcfbc] bg-white/45 px-4 py-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-apricot-soft text-[#b57638]">
-                <ChefHat className="h-5 w-5" />
+          <div className="px-5">
+            <Link to="/dishes" className="block">
+              <div className="flex items-center gap-3 rounded-[22px] border border-dashed border-[#dfcfbc] bg-white/45 px-4 py-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-apricot-soft text-[#b57638]">
+                  <ChefHat className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold text-ink">
+                    还没有人点菜
+                  </p>
+                  <p className="text-[12px] text-muted">
+                    去菜单里挑一道，让做饭的人心里有数
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-muted" />
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold text-ink">
-                  今天还没有人点菜
-                </p>
-                <p className="text-[12px] text-muted">
-                  去菜单里挑一道，让做饭的人心里有数
-                </p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted" />
-            </div>
-          </Link>
+            </Link>
+          </div>
         )}
+      </section>
+
+      <section className="mt-4 px-5">
+        <Link to="/shopping" className="block">
+          <div className="flex items-center gap-3 rounded-[22px] border border-[#eadccb]/80 bg-paper px-4 py-3.5 shadow-[0_8px_22px_-20px_rgba(70,45,28,0.5)] transition active:scale-[0.99]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-apricot-soft text-[#b57638]">
+              <ShoppingBasket className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-semibold text-ink">
+                买菜清单
+                {data.shoppingItems.length > 0 &&
+                  ` · ${data.shoppingItems.length} 样待买`}
+              </p>
+              <p className="mt-0.5 truncate text-[12px] text-muted">
+                {data.shoppingItems.length > 0
+                  ? `${data.shoppingItems
+                      .slice(0, 4)
+                      .map((item) => item.name)
+                      .join('、')}${
+                      data.shoppingItems.length > 4 ? ' 等' : ''
+                    }，买完记得结单`
+                  : '这趟还没有要买的菜，去挑点家里缺的'}
+              </p>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-muted" />
+          </div>
+        </Link>
       </section>
 
       {!hasDishes && (

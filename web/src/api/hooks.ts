@@ -11,7 +11,8 @@ import type {
   IngredientDto,
   MeDto,
   OrderDto,
-  OrderStatus,
+  ShoppingCurrentDto,
+  ShoppingListDto,
   UserDto,
   WishDto,
   WishStatus,
@@ -25,6 +26,7 @@ export const queryKeys = {
   dish: (id: string) => ['dish', id] as const,
   ingredients: ['ingredients'] as const,
   orders: ['orders'] as const,
+  shopping: ['shopping'] as const,
   wishes: ['wishes'] as const,
   family: ['family'] as const,
 };
@@ -38,9 +40,6 @@ export interface DishListParams {
 
 export interface OrderListParams {
   scope?: 'upcoming' | 'history';
-  from?: string;
-  to?: string;
-  status?: OrderStatus;
   limit?: number;
 }
 
@@ -324,6 +323,69 @@ export function useDeleteIngredient() {
   });
 }
 
+function invalidateShoppingData(
+  queryClient: ReturnType<typeof useQueryClient>,
+) {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.shopping });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.ingredients });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.home });
+}
+
+export function useShoppingCurrent() {
+  return useQuery({
+    queryKey: [...queryKeys.shopping, 'current'],
+    queryFn: async () => {
+      const data = await apiGet<ShoppingCurrentDto>('/shopping/current');
+      return data.list;
+    },
+  });
+}
+
+export function useShoppingHistory(enabled: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.shopping, 'history'],
+    queryFn: () => apiGet<ShoppingListDto[]>('/shopping/history?limit=10'),
+    enabled,
+  });
+}
+
+export function useAddShoppingItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ingredientId: string; buyNote?: string | null }) =>
+      apiJson<ShoppingListDto>('/shopping/items', 'POST', body),
+    onSuccess: () => invalidateShoppingData(queryClient),
+  });
+}
+
+export function useRemoveShoppingItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) =>
+      apiJson<ShoppingCurrentDto>(`/shopping/items/${itemId}`, 'DELETE'),
+    onSuccess: () => invalidateShoppingData(queryClient),
+  });
+}
+
+export function useMarkShoppingBought() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) =>
+      apiJson<ShoppingListDto>(`/shopping/items/${itemId}`, 'PATCH', {
+        status: 'BOUGHT',
+      }),
+    onSuccess: () => invalidateShoppingData(queryClient),
+  });
+}
+
+export function useCompleteShopping() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiJson<void>('/shopping/complete', 'POST', {}),
+    onSuccess: () => invalidateShoppingData(queryClient),
+  });
+}
+
 export function useOrders(params: OrderListParams) {
   return useQuery({
     queryKey: [...queryKeys.orders, params],
@@ -345,16 +407,19 @@ export function useCreateOrder() {
   });
 }
 
-export function useUpdateOrderStatus() {
+export function useUpdateOrderItemStatus() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
-      id,
+      itemId,
       status,
     }: {
-      id: string;
+      itemId: string;
       status: 'COOKED' | 'CANCELLED';
-    }) => apiJson<OrderDto>(`/orders/${id}/status`, 'PATCH', { status }),
+    }) =>
+      apiJson<OrderDto>(`/orders/items/${itemId}/status`, 'PATCH', {
+        status,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.orders });
       void queryClient.invalidateQueries({ queryKey: queryKeys.home });

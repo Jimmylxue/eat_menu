@@ -7,11 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, type Repository } from 'typeorm';
 import type { OrderDto } from '@eatmenu/shared';
-import {
-  addDays,
-  dateInAppTimeZone,
-  isIsoDate,
-} from '../../common/dates.js';
+import { dateInAppTimeZone } from '../../common/dates.js';
 import { toUserBrief } from '../../common/serializers.js';
 import {
   CookRecord,
@@ -22,7 +18,7 @@ import {
 import type {
   CreateOrderDto,
   OrderListQueryDto,
-  UpdateOrderStatusDto,
+  UpdateOrderItemStatusDto,
 } from './orders.dto.js';
 
 @Injectable()
@@ -42,17 +38,6 @@ export class OrdersService {
     requesterId: string,
     dto: CreateOrderDto,
   ): Promise<OrderDto> {
-    const today = dateInAppTimeZone();
-    if (!isIsoDate(dto.mealDate)) {
-      throw new BadRequestException('用餐日期格式不正确');
-    }
-    if (dto.mealDate < today) {
-      throw new BadRequestException('不能点过去的日期');
-    }
-    if (dto.mealDate > addDays(today, 30)) {
-      throw new BadRequestException('最多只能提前 30 天点菜');
-    }
-
     const ids = dto.items.map((item) => item.dishId);
     if (new Set(ids).size !== ids.length) {
       throw new BadRequestException('同一道菜不能重复添加');
@@ -72,8 +57,6 @@ export class OrdersService {
     const order = this.orders.create({
       familyId,
       requesterId,
-      mealDate: dto.mealDate,
-      mealType: dto.mealType,
       note: dto.note ?? null,
       status: 'PENDING',
     });
@@ -86,6 +69,7 @@ export class OrdersService {
           orderId: saved.id,
           dishId: item.dishId,
           note: item.note ?? null,
+          status: 'PENDING' as const,
         })),
       );
       return saved.id;
@@ -107,37 +91,13 @@ export class OrdersService {
 
     if (query.scope === 'upcoming') {
       qb.andWhere('order.status = :pending', { pending: 'PENDING' });
-      qb.orderBy('order.mealDate', 'ASC').addOrderBy('order.createdAt', 'ASC');
     } else if (query.scope === 'history') {
       qb.andWhere('order.status IN (:historyStatuses)', {
         historyStatuses: ['COOKED', 'CANCELLED'],
       });
-      qb.orderBy('order.mealDate', 'DESC').addOrderBy(
-        'order.createdAt',
-        'DESC',
-      );
-    } else {
-      qb.orderBy('order.mealDate', 'DESC').addOrderBy(
-        'order.createdAt',
-        'DESC',
-      );
     }
+    qb.orderBy('order.createdAt', 'DESC');
 
-    if (query.from) {
-      if (!isIsoDate(query.from)) {
-        throw new BadRequestException('开始日期格式不正确');
-      }
-      qb.andWhere('order.mealDate >= :from', { from: query.from });
-    }
-    if (query.to) {
-      if (!isIsoDate(query.to)) {
-        throw new BadRequestException('结束日期格式不正确');
-      }
-      qb.andWhere('order.mealDate <= :to', { to: query.to });
-    }
-    if (query.status) {
-      qb.andWhere('order.status = :status', { status: query.status });
-    }
     if (query.limit) {
       qb.limit(query.limit);
     }
@@ -151,40 +111,55 @@ export class OrdersService {
     return this.toDto(row);
   }
 
-  async updateStatus(
+  async updateItemStatus(
     familyId: string,
-    orderId: string,
+    itemId: string,
     actorId: string,
-    dto: UpdateOrderStatusDto,
+    dto: UpdateOrderItemStatusDto,
   ): Promise<OrderDto> {
-    await this.orders.manager.transaction(async (manager) => {
+    const orderId = await this.orders.manager.transaction(async (manager) => {
+      const found = await manager.findOne(OrderItem, {
+        where: { id: itemId },
+      });
+      if (!found) throw new NotFoundException('这道菜已经不在点菜单里了');
+
       const order = await manager.findOne(MealOrder, {
-        where: { id: orderId, familyId },
-        relations: { items: true },
+        where: { id: found.orderId, familyId },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!order) throw new NotFoundException('订单不存在');
-      if (order.status !== 'PENDING') {
-        throw new ConflictException('这个订单已经处理过了');
+      if (!order) throw new NotFoundException('这道菜已经不在点菜单里了');
+
+      const item = await manager.findOne(OrderItem, {
+        where: { id: itemId },
+      });
+      if (!item || item.status !== 'PENDING') {
+        throw new ConflictException('这道菜已经处理过了');
       }
 
+      await manager.update(OrderItem, item.id, { status: dto.status });
       if (dto.status === 'COOKED') {
-        await manager.update(MealOrder, order.id, { status: 'COOKED' });
-        if (order.items.length > 0) {
-          await manager.insert(
-            CookRecord,
-            order.items.map((item) => ({
-              familyId,
-              dishId: item.dishId,
-              cookedOn: order.mealDate,
-              source: 'ORDER' as const,
-              createdById: actorId,
-            })),
-          );
-        }
-      } else {
-        await manager.update(MealOrder, order.id, { status: 'CANCELLED' });
+        await manager.insert(CookRecord, {
+          familyId,
+          dishId: item.dishId,
+          cookedOn: dateInAppTimeZone(),
+          source: 'ORDER' as const,
+          createdById: actorId,
+        });
       }
+
+      const pendingLeft = await manager.count(OrderItem, {
+        where: { orderId: item.orderId, status: 'PENDING' },
+      });
+      if (pendingLeft === 0) {
+        const cookedCount = await manager.count(OrderItem, {
+          where: { orderId: item.orderId, status: 'COOKED' },
+        });
+        await manager.update(MealOrder, item.orderId, {
+          status: cookedCount > 0 ? 'COOKED' : 'CANCELLED',
+        });
+      }
+
+      return item.orderId;
     });
 
     return this.getById(familyId, orderId);
@@ -211,14 +186,13 @@ export class OrdersService {
     return {
       id: order.id,
       requester: toUserBrief(order.requester),
-      mealDate: order.mealDate,
-      mealType: order.mealType,
       note: order.note,
       status: order.status,
       items: order.items.map((item) => ({
         id: item.id,
         dishId: item.dishId,
         note: item.note,
+        status: item.status,
         dish: {
           id: item.dish.id,
           name: item.dish.name,

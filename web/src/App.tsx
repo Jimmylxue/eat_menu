@@ -22,6 +22,7 @@ import { OrdersPage } from './pages/OrdersPage';
 import { RandomPage } from './pages/RandomPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ShoppingPage } from './pages/ShoppingPage';
 import { WishesPage } from './pages/WishesPage';
 
 function ScrollToTop() {
@@ -68,6 +69,7 @@ export default function App() {
               <Route path="random" element={<RandomPage />} />
               <Route path="wishes" element={<WishesPage />} />
               <Route path="ingredients" element={<IngredientsPage />} />
+              <Route path="shopping" element={<ShoppingPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route
                 path="settings/family"

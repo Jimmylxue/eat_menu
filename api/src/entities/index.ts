@@ -13,9 +13,11 @@ import type {
   CookSource,
   DishCategory,
   IngredientCategory,
-  MealType,
   MemberRole,
+  OrderItemStatus,
   OrderStatus,
+  ShoppingItemStatus,
+  ShoppingOrderStatus,
   WishStatus,
 } from '@eatmenu/shared';
 
@@ -136,6 +138,99 @@ export class Ingredient {
 
   @UpdateDateColumn()
   updatedAt: Date;
+}
+
+@Entity('shopping_orders')
+@Index('IDX_shopping_orders_family_status', ['familyId', 'status'])
+export class ShoppingOrder {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'char', length: 36 })
+  familyId: string;
+
+  @ManyToOne(() => Family, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'familyId' })
+  family: Family;
+
+  @Column({ type: 'varchar', length: 10, default: 'OPEN' })
+  status: ShoppingOrderStatus;
+
+  @Column({ type: 'char', length: 36 })
+  createdById: string;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'createdById' })
+  createdBy: User;
+
+  @Column({ type: 'char', length: 36, nullable: true })
+  completedById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'completedById' })
+  completedBy: User | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  completedAt: Date | null;
+
+  @OneToMany('ShoppingItem', 'order')
+  items: ShoppingItem[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+}
+
+@Entity('shopping_items')
+@Index('IDX_shopping_items_order', ['orderId'])
+export class ShoppingItem {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'char', length: 36 })
+  orderId: string;
+
+  @ManyToOne(() => ShoppingOrder, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'orderId' })
+  order: ShoppingOrder;
+
+  @Column({ type: 'char', length: 36, nullable: true })
+  ingredientId: string | null;
+
+  @ManyToOne(() => Ingredient, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'ingredientId' })
+  ingredient: Ingredient | null;
+
+  @Column({ type: 'varchar', length: 60 })
+  name: string;
+
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  buyNote: string | null;
+
+  @Column({ type: 'varchar', length: 10, default: 'PENDING' })
+  status: ShoppingItemStatus;
+
+  @Column({ type: 'char', length: 36 })
+  createdById: string;
+
+  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'createdById' })
+  createdBy: User;
+
+  @Column({ type: 'char', length: 36, nullable: true })
+  boughtById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'boughtById' })
+  boughtBy: User | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  boughtAt: Date | null;
+
+  @CreateDateColumn()
+  createdAt: Date;
 }
 
 @Entity('dishes')
@@ -276,7 +371,7 @@ export class Wish {
 }
 
 @Entity('meal_orders')
-@Index('IDX_meal_orders_family_date', ['familyId', 'mealDate', 'status'])
+@Index('IDX_meal_orders_family_status', ['familyId', 'status'])
 export class MealOrder {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -294,12 +389,6 @@ export class MealOrder {
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'requesterId' })
   requester: User;
-
-  @Column({ type: 'char', length: 10 })
-  mealDate: string;
-
-  @Column({ type: 'varchar', length: 10 })
-  mealType: MealType;
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   note: string | null;
@@ -339,6 +428,9 @@ export class OrderItem {
 
   @Column({ type: 'varchar', length: 120, nullable: true })
   note: string | null;
+
+  @Column({ type: 'varchar', length: 10, default: 'PENDING' })
+  status: OrderItemStatus;
 }
 
 @Entity('cook_records')
@@ -389,4 +481,6 @@ export const ENTITIES = [
   MealOrder,
   OrderItem,
   CookRecord,
+  ShoppingOrder,
+  ShoppingItem,
 ];

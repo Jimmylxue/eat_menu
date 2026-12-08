@@ -3,19 +3,20 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import type { HomeDto, MostCookedDto } from '@eatmenu/shared';
 import {
-  addDays,
   dateInAppTimeZone,
   firstDayOfMonth,
 } from '../../common/dates.js';
 import { CookRecord, FamilyMember } from '../../entities/index.js';
 import { DishesService } from '../dishes/dishes.service.js';
 import { OrdersService } from '../orders/orders.service.js';
+import { ShoppingService } from '../shopping/shopping.service.js';
 
 @Injectable()
 export class HomeService {
   constructor(
     private readonly dishesService: DishesService,
     private readonly ordersService: OrdersService,
+    private readonly shoppingService: ShoppingService,
     @InjectRepository(CookRecord)
     private readonly cookRecords: Repository<CookRecord>,
     @InjectRepository(FamilyMember)
@@ -24,18 +25,14 @@ export class HomeService {
 
   async getHome(familyId: string, inviteCode: string): Promise<HomeDto> {
     const today = dateInAppTimeZone();
-    const tomorrow = addDays(today, 1);
 
-    const [allDishes, pendingOrders, memberCount, monthlyCounts] =
+    const [allDishes, pendingOrders, memberCount, monthlyCounts, shopping] =
       await Promise.all([
         this.dishesService.list(familyId, { sort: 'RECENT' }),
-        this.ordersService.list(familyId, {
-          scope: 'upcoming',
-          from: today,
-          to: tomorrow,
-        }),
+        this.ordersService.list(familyId, { scope: 'upcoming' }),
         this.members.count({ where: { familyId } }),
         this.monthlyCookCounts(familyId, today),
+        this.shoppingService.getCurrent(familyId),
       ]);
 
     const longTimeNoEat = [...allDishes]
@@ -67,8 +64,14 @@ export class HomeService {
 
     return {
       today,
-      tomorrow,
       pendingOrders,
+      shoppingItems: (shopping?.items ?? [])
+        .filter((item) => item.status === 'PENDING')
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          buyNote: item.buyNote,
+        })),
       longTimeNoEat,
       recentlyAdded,
       mostCookedThisMonth,

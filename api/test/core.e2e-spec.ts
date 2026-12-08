@@ -18,7 +18,6 @@ describe.sequential('家味 API 核心流程', () => {
   let inviteCode = '';
   let ingredientId = '';
   let dishId = '';
-  let orderId = '';
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
@@ -138,6 +137,68 @@ describe.sequential('家味 API 核心流程', () => {
     expect(dish.body.cookedCount).toBe(0);
   });
 
+  it('可以把食材加进买菜单，买完后手动结单进记录', async () => {
+    const added = await agentA
+      .post('/api/shopping/items')
+      .send({ ingredientId, buyNote: '买 2 斤' })
+      .expect(201);
+    expect(added.body.status).toBe('OPEN');
+    expect(added.body.items).toHaveLength(1);
+    expect(added.body.items[0].name).toBe('五花肉');
+    expect(added.body.items[0].status).toBe('PENDING');
+    expect(added.body.items[0].buyNote).toBe('买 2 斤');
+    expect(added.body.items[0].addedBy.nickname).toBe('阿明');
+    const itemId = added.body.items[0].id;
+
+    const current = await agentA.get('/api/shopping/current').expect(200);
+    expect(current.body.list.items).toHaveLength(1);
+
+    const home = await agentA.get('/api/home').expect(200);
+    expect(home.body.shoppingItems).toHaveLength(1);
+    expect(home.body.shoppingItems[0].name).toBe('五花肉');
+    expect(home.body.shoppingItems[0].buyNote).toBe('买 2 斤');
+
+    const ingredients = await agentA.get('/api/ingredients').expect(200);
+    const meat = ingredients.body.find(
+      (row: { id: string }) => row.id === ingredientId,
+    );
+    expect(meat.needsBuy).toBe(true);
+    expect(meat.pendingShoppingItemId).toBe(itemId);
+
+    const bought = await agentA
+      .patch(`/api/shopping/items/${itemId}`)
+      .send({ status: 'BOUGHT' })
+      .expect(200);
+    expect(bought.body.items[0].status).toBe('BOUGHT');
+    expect(bought.body.items[0].boughtBy.nickname).toBe('阿明');
+
+    await agentA.post('/api/shopping/complete').expect(204);
+
+    const currentAfter = await agentA
+      .get('/api/shopping/current')
+      .expect(200);
+    expect(currentAfter.body.list).toBeNull();
+
+    const history = await agentA.get('/api/shopping/history').expect(200);
+    expect(history.body).toHaveLength(1);
+    expect(history.body[0].items).toHaveLength(1);
+    expect(history.body[0].items[0].status).toBe('BOUGHT');
+    expect(history.body[0].completedBy.nickname).toBe('阿明');
+    expect(history.body[0].completedAt).toBeTruthy();
+
+    const homeAfter = await agentA.get('/api/home').expect(200);
+    expect(homeAfter.body.shoppingItems).toHaveLength(0);
+
+    const ingredientsAfter = await agentA
+      .get('/api/ingredients')
+      .expect(200);
+    const meatAfter = ingredientsAfter.body.find(
+      (row: { id: string }) => row.id === ingredientId,
+    );
+    expect(meatAfter.needsBuy).toBe(false);
+    expect(meatAfter.pendingShoppingItemId).toBeNull();
+  });
+
   it('第二个账号可以用邀请码加入家庭', async () => {
     await agentB
       .post('/api/auth/register')
@@ -182,32 +243,37 @@ describe.sequential('家味 API 核心流程', () => {
     await agentC.get('/api/home').expect(200);
   });
 
-  it('家庭成员可以点菜，任何成员可以标记上桌', async () => {
+  it('家庭成员可以点菜，做饭的人按菜标记做了', async () => {
     const order = await agentB
       .post('/api/orders')
       .send({
-        mealDate: dateInAppTimeZone(),
-        mealType: 'DINNER',
         note: '少放点糖',
         items: [{ dishId, note: '多一点汤汁' }],
       })
       .expect(201);
 
-    orderId = order.body.id;
     expect(order.body.status).toBe('PENDING');
     expect(order.body.requester.nickname).toBe('阿芳');
     expect(order.body.items[0].dish.name).toBe('红烧肉');
+    expect(order.body.items[0].status).toBe('PENDING');
 
     const upcoming = await agentA
       .get('/api/orders?scope=upcoming')
       .expect(200);
     expect(upcoming.body).toHaveLength(1);
 
+    const itemId = order.body.items[0].id;
     const cooked = await agentA
-      .patch(`/api/orders/${orderId}/status`)
+      .patch(`/api/orders/items/${itemId}/status`)
       .send({ status: 'COOKED' })
       .expect(200);
+    expect(cooked.body.items[0].status).toBe('COOKED');
     expect(cooked.body.status).toBe('COOKED');
+
+    await agentA
+      .patch(`/api/orders/items/${itemId}/status`)
+      .send({ status: 'CANCELLED' })
+      .expect(409);
 
     const detail = await agentA
       .get(`/api/dishes/${dishId}`)

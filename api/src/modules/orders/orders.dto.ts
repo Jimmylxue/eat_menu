@@ -8,18 +8,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import {
-  MEAL_TYPES,
-  ORDER_STATUSES,
-  type MealType,
-  type OrderStatus,
-} from '@eatmenu/shared';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -42,13 +35,6 @@ export class CreateOrderItemDto {
 }
 
 export class CreateOrderDto {
-  @IsString()
-  @Length(10, 10, { message: '用餐日期格式不正确' })
-  mealDate: string;
-
-  @IsIn(MEAL_TYPES, { message: '请选择午餐或晚餐' })
-  mealType: MealType;
-
   @IsOptional()
   @Transform(optionalTrim)
   @IsString()
@@ -66,19 +52,6 @@ export class CreateOrderDto {
 export class OrderListQueryDto {
   @IsOptional()
   @Transform(trim)
-  @IsString()
-  from?: string;
-
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  to?: string;
-
-  @IsOptional()
-  @IsIn(ORDER_STATUSES)
-  status?: OrderStatus;
-
-  @IsOptional()
   @IsIn(['upcoming', 'history'])
   scope?: 'upcoming' | 'history';
 
@@ -90,9 +63,9 @@ export class OrderListQueryDto {
   limit?: number;
 }
 
-export class UpdateOrderStatusDto {
+export class UpdateOrderItemStatusDto {
   @IsIn(['COOKED', 'CANCELLED'], {
-    message: '只能标记为上桌或取消',
+    message: '只能标记为做了或不要了',
   })
   status: 'COOKED' | 'CANCELLED';
 }
