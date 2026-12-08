@@ -41,7 +41,6 @@ RUN apt-get update \
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/api/node_modules ./api/node_modules
-COPY --from=prod-deps /app/shared/node_modules ./shared/node_modules
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/shared/package.json ./shared/package.json
 COPY --from=build /app/shared/dist ./shared/dist
