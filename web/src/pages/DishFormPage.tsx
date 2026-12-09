@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Camera,
-  Carrot,
+  ChevronDown,
   LoaderCircle,
   Plus,
   ScanLine,
@@ -36,6 +36,7 @@ import { Chip } from '../components/Chip';
 import { DishPlaceholder } from '../components/DishPlaceholder';
 import { DishScanSheet } from '../components/DishScanSheet';
 import { FormField, inputClass, textareaClass } from '../components/FormField';
+import { IngredientPicker } from '../components/IngredientPicker';
 import { PageHeader } from '../components/PageHeader';
 import { PageSpinner } from '../components/Loading';
 import { Sheet } from '../components/Sheet';
@@ -85,6 +86,7 @@ export function DishFormPage() {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [pickerRowKey, setPickerRowKey] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [ingredientSheetOpen, setIngredientSheetOpen] = useState(false);
   const [newIngredientName, setNewIngredientName] = useState('');
@@ -657,46 +659,37 @@ export function DishFormPage() {
                   className="rounded-2xl border border-line bg-paper p-3"
                 >
                   <div className="flex items-center gap-2">
-                    <div className="relative min-w-0 flex-1">
-                      <select
-                        value={row.ingredientId}
-                        onChange={(event) => {
-                          const ingredientId = event.target.value;
-                          const ingredient = ingredientOptions.find(
-                            (item) => item.id === ingredientId,
-                          );
-                          handleRowChange(row.key, {
-                            ingredientId,
-                            unit:
-                              row.unit || ingredient?.defaultUnit || '',
-                          });
-                        }}
-                        className="h-10 w-full appearance-none rounded-xl border border-line bg-[#fdf8f0] px-3 pr-8 text-[13px] text-ink outline-none focus:border-brand/50"
-                      >
-                        <option value="">选择食材</option>
-                        {INGREDIENT_CATEGORIES.map((categoryValue) => {
-                          const options = ingredientOptions.filter(
-                            (item) => item.category === categoryValue,
-                          );
-                          if (options.length === 0) return null;
+                    <button
+                      type="button"
+                      onClick={() => setPickerRowKey(row.key)}
+                      className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-[#fdf8f0] px-3 text-left outline-none transition focus:border-brand/50"
+                    >
+                      {(() => {
+                        const selected = ingredientOptions.find(
+                          (item) => item.id === row.ingredientId,
+                        );
+                        if (!selected) {
                           return (
-                            <optgroup
-                              key={categoryValue}
-                              label={
-                                INGREDIENT_CATEGORY_LABELS[categoryValue]
-                              }
-                            >
-                              {options.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                  {item.name}
-                                </option>
-                              ))}
-                            </optgroup>
+                            <span className="text-[13px] text-[#b5a696]">
+                              选择食材
+                            </span>
                           );
-                        })}
-                      </select>
-                      <Carrot className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#b9a692]" />
-                    </div>
+                        }
+                        return (
+                          <>
+                            <span className="truncate text-[13px] text-ink">
+                              {selected.name}
+                            </span>
+                            {selected.defaultUnit && (
+                              <span className="shrink-0 text-[10.5px] text-muted">
+                                {selected.defaultUnit}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
+                      <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[#b9a692]" />
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
@@ -869,6 +862,36 @@ export function DishFormPage() {
         open={scanOpen}
         onClose={() => setScanOpen(false)}
         onRecognized={handleScanned}
+      />
+
+      <IngredientPicker
+        open={pickerRowKey !== null}
+        onClose={() => setPickerRowKey(null)}
+        ingredients={ingredientOptions}
+        selectedId={
+          rows.find((row) => row.key === pickerRowKey)?.ingredientId ||
+          undefined
+        }
+        usedIds={rows
+          .filter((row) => row.key !== pickerRowKey)
+          .map((row) => row.ingredientId)
+          .filter(Boolean)}
+        onSelect={(ingredient) => {
+          if (!pickerRowKey) return;
+          const target = rows.find((row) => row.key === pickerRowKey);
+          handleRowChange(pickerRowKey, {
+            ingredientId: ingredient.id,
+            unit: target?.unit || ingredient.defaultUnit || '',
+          });
+          setPickerRowKey(null);
+        }}
+        onCreateRequest={(prefill) => {
+          setPickerRowKey(null);
+          setNewIngredientName(prefill);
+          setNewIngredientUnit('');
+          setNewIngredientError(null);
+          setIngredientSheetOpen(true);
+        }}
       />
     </>
   );
