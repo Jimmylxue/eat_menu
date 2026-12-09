@@ -77,8 +77,9 @@ export function DishesPage() {
   const hasFilters = activeFilters > 0 || category !== 'ALL' || !!search.trim();
 
   return (
-    <div className="animate-fade-up pb-6">
-      <div className="flex items-start justify-between px-5 pt-6">
+    <>
+      <div className="animate-fade-up pb-6">
+        <div className="flex items-start justify-between px-5 pt-6">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#b28a6e]">
             家里的菜单
@@ -132,22 +133,25 @@ export function DishesPage() {
         </div>
 
         <div className="mt-3 flex items-center gap-2">
-          <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto pb-1">
-            <Chip
-              active={category === 'ALL'}
-              onClick={() => setCategory('ALL')}
-            >
-              全部
-            </Chip>
-            {DISH_CATEGORIES.map((value) => (
+          <div className="relative min-w-0 flex-1">
+            <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto pb-1">
               <Chip
-                key={value}
-                active={category === value}
-                onClick={() => setCategory(value)}
+                active={category === 'ALL'}
+                onClick={() => setCategory('ALL')}
               >
-                {DISH_CATEGORY_LABELS[value]}
+                全部
               </Chip>
-            ))}
+              {DISH_CATEGORIES.map((value) => (
+                <Chip
+                  key={value}
+                  active={category === value}
+                  onClick={() => setCategory(value)}
+                >
+                  {DISH_CATEGORY_LABELS[value]}
+                </Chip>
+              ))}
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-cream to-transparent" />
           </div>
           <button
             type="button"
@@ -244,6 +248,8 @@ export function DishesPage() {
         </div>
       )}
 
+      </div>
+
       {basket.count > 0 && (
         <div className="fixed bottom-[calc(74px+env(safe-area-inset-bottom))] left-1/2 z-40 w-full max-w-[480px] -translate-x-1/2 px-4">
           <div className="flex items-center gap-3 rounded-[20px] border border-white/70 bg-[#2c2520]/95 px-4 py-2.5 shadow-[0_14px_30px_-12px_rgba(44,37,32,0.6)] backdrop-blur">
@@ -329,6 +335,6 @@ export function DishesPage() {
           </Button>
         </div>
       </Sheet>
-    </div>
+    </>
   );
 }
