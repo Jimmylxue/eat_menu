@@ -1,0 +1,147 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import type { Response } from 'express';
+import type {
+  AdminDishItemDto,
+  AdminFamilyItemDto,
+  AdminIngredientDto,
+  AdminOrderItemDto,
+  AdminOverviewDto,
+  AdminSessionDto,
+  AdminShoppingOrderDto,
+  AdminUserItemDto,
+} from '@eatmenu/shared';
+import {
+  ADMIN_COOKIE,
+  ADMIN_SESSION_MAX_AGE,
+} from '../../common/constants.js';
+import { env } from '../../config/env.js';
+import {
+  AdminCreateIngredientDto,
+  AdminLoginDto,
+  AdminSearchQueryDto,
+  AdminUpdateIngredientDto,
+} from './admin.dto.js';
+import { AdminAuthGuard } from './admin.guard.js';
+import { AdminService } from './admin.service.js';
+
+@Controller('admin')
+export class AdminController {
+  constructor(private readonly adminService: AdminService) {}
+
+  @Post('login')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async login(
+    @Body() dto: AdminLoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AdminSessionDto> {
+    const { username, token } = await this.adminService.login(dto);
+    res.cookie(ADMIN_COOKIE, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: env.cookieSecure,
+      maxAge: ADMIN_SESSION_MAX_AGE,
+      path: '/',
+    });
+    return { username };
+  }
+
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Res({ passthrough: true }) res: Response): void {
+    res.clearCookie(ADMIN_COOKIE, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: env.cookieSecure,
+    });
+  }
+
+  @Get('me')
+  @UseGuards(AdminAuthGuard)
+  me(): AdminSessionDto {
+    return { username: env.admin.username };
+  }
+
+  @Get('overview')
+  @UseGuards(AdminAuthGuard)
+  overview(): Promise<AdminOverviewDto> {
+    return this.adminService.overview();
+  }
+
+  @Get('families')
+  @UseGuards(AdminAuthGuard)
+  families(): Promise<AdminFamilyItemDto[]> {
+    return this.adminService.listFamilies();
+  }
+
+  @Get('users')
+  @UseGuards(AdminAuthGuard)
+  users(@Query() query: AdminSearchQueryDto): Promise<AdminUserItemDto[]> {
+    return this.adminService.listUsers(query);
+  }
+
+  @Get('dishes')
+  @UseGuards(AdminAuthGuard)
+  dishes(@Query() query: AdminSearchQueryDto): Promise<AdminDishItemDto[]> {
+    return this.adminService.listDishes(query);
+  }
+
+  @Get('orders')
+  @UseGuards(AdminAuthGuard)
+  orders(): Promise<AdminOrderItemDto[]> {
+    return this.adminService.listOrders();
+  }
+
+  @Get('shopping-orders')
+  @UseGuards(AdminAuthGuard)
+  shoppingOrders(): Promise<AdminShoppingOrderDto[]> {
+    return this.adminService.listShoppingOrders();
+  }
+
+  @Get('ingredients')
+  @UseGuards(AdminAuthGuard)
+  ingredients(
+    @Query() query: AdminSearchQueryDto,
+  ): Promise<AdminIngredientDto[]> {
+    return this.adminService.listIngredients(query);
+  }
+
+  @Post('ingredients')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(201)
+  createIngredient(
+    @Body() dto: AdminCreateIngredientDto,
+  ): Promise<AdminIngredientDto> {
+    return this.adminService.createIngredient(dto);
+  }
+
+  @Patch('ingredients/:id')
+  @UseGuards(AdminAuthGuard)
+  updateIngredient(
+    @Param('id') id: string,
+    @Body() dto: AdminUpdateIngredientDto,
+  ): Promise<AdminIngredientDto> {
+    return this.adminService.updateIngredient(id, dto);
+  }
+
+  @Delete('ingredients/:id')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(204)
+  async removeIngredient(@Param('id') id: string): Promise<void> {
+    await this.adminService.removeIngredient(id);
+  }
+}

@@ -291,3 +291,74 @@ export interface DishDetailDto extends DishDto {
   recentCooks: CookRecordDto[];
   cookedToday: boolean;
 }
+
+export interface AdminSessionDto {
+  username: string;
+}
+
+export interface AdminOverviewDto {
+  families: number;
+  users: number;
+  dishes: number;
+  ingredients: number;
+  mealOrders: number;
+  shoppingOrders: number;
+}
+
+export interface AdminFamilyItemDto {
+  id: string;
+  name: string;
+  inviteCode: string;
+  ownerNickname: string;
+  memberCount: number;
+  createdAt: string;
+}
+
+export interface AdminUserItemDto {
+  id: string;
+  username: string;
+  nickname: string;
+  familyName: string | null;
+  createdAt: string;
+}
+
+export interface AdminDishItemDto {
+  id: string;
+  name: string;
+  category: DishCategory;
+  familyName: string;
+  archived: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface AdminOrderItemDto {
+  id: string;
+  requester: string;
+  familyName: string;
+  status: OrderStatus;
+  dishCount: number;
+  createdAt: string;
+}
+
+export interface AdminShoppingOrderDto {
+  id: string;
+  familyName: string;
+  status: ShoppingOrderStatus;
+  itemCount: number;
+  boughtCount: number;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface AdminIngredientDto {
+  id: string;
+  familyId: string;
+  familyName: string;
+  name: string;
+  category: IngredientCategory | null;
+  defaultUnit: string | null;
+  note: string | null;
+  usageCount: number;
+  createdAt: string;
+}

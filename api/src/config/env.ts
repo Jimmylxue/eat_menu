@@ -53,4 +53,8 @@ export const env = {
   uploadDir: path.resolve(process.cwd(), uploadDir),
   webDist: path.resolve(process.cwd(), webDist),
   sessionDays: 30,
+  admin: {
+    username: process.env.ADMIN_USERNAME ?? '',
+    password: process.env.ADMIN_PASSWORD ?? '',
+  },
 } as const;

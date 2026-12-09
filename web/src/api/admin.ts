@@ -1,0 +1,133 @@
+import type {
+  AdminDishItemDto,
+  AdminFamilyItemDto,
+  AdminIngredientDto,
+  AdminOrderItemDto,
+  AdminOverviewDto,
+  AdminSessionDto,
+  AdminShoppingOrderDto,
+  AdminUserItemDto,
+  IngredientCategory,
+} from '@eatmenu/shared';
+
+export class AdminApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+  }
+}
+
+async function adminFetch<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body !== undefined && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const response = await fetch(`/api/admin${path}`, {
+    credentials: 'include',
+    ...init,
+    headers,
+  });
+  if (response.status === 204) return undefined as T;
+  const contentType = response.headers.get('content-type') ?? '';
+  const payload = contentType.includes('application/json')
+    ? await response.json().catch(() => null)
+    : await response.text().catch(() => '');
+  if (!response.ok) {
+    const rawMessage =
+      payload && typeof payload === 'object'
+        ? (payload as { message?: unknown }).message
+        : null;
+    const message = Array.isArray(rawMessage)
+      ? rawMessage.filter((item) => typeof item === 'string').join('；')
+      : typeof rawMessage === 'string'
+        ? rawMessage
+        : `请求失败（${response.status}）`;
+    throw new AdminApiError(message, response.status);
+  }
+  return payload as T;
+}
+
+export function adminMe(): Promise<AdminSessionDto> {
+  return adminFetch<AdminSessionDto>('/me');
+}
+
+export function adminLogin(body: {
+  username: string;
+  password: string;
+}): Promise<AdminSessionDto> {
+  return adminFetch<AdminSessionDto>('/login', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminLogout(): Promise<void> {
+  return adminFetch<void>('/logout', { method: 'POST' });
+}
+
+export function adminOverview(): Promise<AdminOverviewDto> {
+  return adminFetch<AdminOverviewDto>('/overview');
+}
+
+export function adminFamilies(): Promise<AdminFamilyItemDto[]> {
+  return adminFetch<AdminFamilyItemDto[]>('/families');
+}
+
+export function adminUsers(search?: string): Promise<AdminUserItemDto[]> {
+  const suffix = search ? `?search=${encodeURIComponent(search)}` : '';
+  return adminFetch<AdminUserItemDto[]>(`/users${suffix}`);
+}
+
+export function adminDishes(search?: string): Promise<AdminDishItemDto[]> {
+  const suffix = search ? `?search=${encodeURIComponent(search)}` : '';
+  return adminFetch<AdminDishItemDto[]>(`/dishes${suffix}`);
+}
+
+export function adminOrders(): Promise<AdminOrderItemDto[]> {
+  return adminFetch<AdminOrderItemDto[]>('/orders');
+}
+
+export function adminShoppingOrders(): Promise<AdminShoppingOrderDto[]> {
+  return adminFetch<AdminShoppingOrderDto[]>('/shopping-orders');
+}
+
+export function adminIngredients(search?: string): Promise<AdminIngredientDto[]> {
+  const suffix = search ? `?search=${encodeURIComponent(search)}` : '';
+  return adminFetch<AdminIngredientDto[]>(`/ingredients${suffix}`);
+}
+
+export interface AdminIngredientInput {
+  name: string;
+  category: IngredientCategory | null;
+  defaultUnit: string | null;
+  note: string | null;
+}
+
+export function adminCreateIngredient(
+  body: AdminIngredientInput & { familyId: string },
+): Promise<AdminIngredientDto> {
+  return adminFetch<AdminIngredientDto>('/ingredients', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminUpdateIngredient(
+  id: string,
+  body: AdminIngredientInput,
+): Promise<AdminIngredientDto> {
+  return adminFetch<AdminIngredientDto>(`/ingredients/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminDeleteIngredient(id: string): Promise<void> {
+  return adminFetch<void>(`/ingredients/${id}`, { method: 'DELETE' });
+}

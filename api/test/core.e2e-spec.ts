@@ -13,6 +13,7 @@ describe.sequential('家味 API 核心流程', () => {
   let agentA: ReturnType<typeof request.agent>;
   let agentB: ReturnType<typeof request.agent>;
   let agentC: ReturnType<typeof request.agent>;
+  let adminAgent: ReturnType<typeof request.agent>;
 
   let familyId = '';
   let inviteCode = '';
@@ -26,6 +27,8 @@ describe.sequential('家味 API 核心流程', () => {
     process.env.DB_SSL = 'true';
     process.env.COOKIE_SECURE = 'false';
     process.env.SESSION_SECRET = 'eatmenu-test-secret';
+    process.env.ADMIN_USERNAME = 'e2e_admin';
+    process.env.ADMIN_PASSWORD = 'e2e_admin_pass';
 
     const { AppModule } = await import('../src/app.module.js');
     const moduleRef = await Test.createTestingModule({
@@ -55,6 +58,7 @@ describe.sequential('家味 API 核心流程', () => {
     agentA = request.agent(server);
     agentB = request.agent(server);
     agentC = request.agent(server);
+    adminAgent = request.agent(server);
   });
 
   afterAll(async () => {
@@ -197,6 +201,60 @@ describe.sequential('家味 API 核心流程', () => {
     );
     expect(meatAfter.needsBuy).toBe(false);
     expect(meatAfter.pendingShoppingItemId).toBeNull();
+  });
+
+  it('站长后台可以登录并跨家庭管理食材', async () => {
+    await request(server).get('/api/admin/overview').expect(401);
+
+    await adminAgent
+      .post('/api/admin/login')
+      .send({ username: 'e2e_admin', password: 'wrong-pass' })
+      .expect(401);
+
+    const login = await adminAgent
+      .post('/api/admin/login')
+      .send({ username: 'e2e_admin', password: 'e2e_admin_pass' })
+      .expect(200);
+    expect(login.body.username).toBe('e2e_admin');
+
+    const me = await adminAgent.get('/api/admin/me').expect(200);
+    expect(me.body.username).toBe('e2e_admin');
+
+    const overview = await adminAgent.get('/api/admin/overview').expect(200);
+    expect(overview.body.families).toBeGreaterThanOrEqual(1);
+    expect(overview.body.ingredients).toBeGreaterThanOrEqual(1);
+
+    const created = await adminAgent
+      .post('/api/admin/ingredients')
+      .send({
+        familyId,
+        name: '后台加的食材',
+        category: 'OTHER',
+        defaultUnit: '份',
+      })
+      .expect(201);
+    expect(created.body.familyId).toBe(familyId);
+    expect(created.body.familyName).toBe('E2E 测试家庭');
+
+    const updated = await adminAgent
+      .patch(`/api/admin/ingredients/${created.body.id}`)
+      .send({ name: '后台改的食材', category: 'VEGETABLE' })
+      .expect(200);
+    expect(updated.body.name).toBe('后台改的食材');
+
+    const found = await adminAgent
+      .get('/api/admin/ingredients?search=后台改的')
+      .expect(200);
+    expect(found.body).toHaveLength(1);
+
+    await adminAgent
+      .delete(`/api/admin/ingredients/${created.body.id}`)
+      .expect(204);
+
+    const after = await adminAgent
+      .get('/api/admin/ingredients?search=后台改的')
+      .expect(200);
+    expect(after.body).toHaveLength(0);
   });
 
   it('第二个账号可以用邀请码加入家庭', async () => {

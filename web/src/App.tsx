@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RequireAuth, RequireFamily } from './components/AuthGate';
+import { AdminPage } from './pages/AdminPage';
 import { DishDetailPage } from './pages/DishDetailPage';
 import { DishFormPage } from './pages/DishFormPage';
 import { DishesPage } from './pages/DishesPage';
@@ -53,6 +54,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/admin" element={<AdminPage />} />
 
         <Route element={<RequireAuth />}>
           <Route path="/onboarding" element={<OnboardingPage />} />

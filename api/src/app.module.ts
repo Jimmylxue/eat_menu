@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { env } from './config/env.js';
 import { buildDataSourceOptions } from './data-source.js';
 import { HealthController } from './health.controller.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { DishesModule } from './modules/dishes/dishes.module.js';
 import { FamiliesModule } from './modules/families/families.module.js';
@@ -34,6 +35,7 @@ import { WishesModule } from './modules/wishes/wishes.module.js';
     ]),
     SecurityModule,
     AuthModule,
+    AdminModule,
     FamiliesModule,
     DishesModule,
     IngredientsModule,
