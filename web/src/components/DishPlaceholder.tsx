@@ -18,6 +18,7 @@ type Motif =
   | 'BEEF'
   | 'CHICKEN'
   | 'SHRIMP'
+  | 'SEAFOOD'
   | 'EGG'
   | 'TOFU'
   | 'DUMPLING'
@@ -92,8 +93,9 @@ const MOTIF_RULES: Array<[Motif, RegExp]> = [
   ['FISH', /鱼(?!香)/],
   ['RIBS', /排骨|肋排/],
   ['BEEF', /牛/],
-  ['CHICKEN', /鸡(?!蛋)/],
+  ['CHICKEN', /鸡(?!蛋)|鸭(?!蛋)|鹅(?!蛋)/],
   ['SHRIMP', /虾|蟹/],
+  ['SEAFOOD', /海蛎|生蚝|牡蛎|蛤|蚬|蛏|螺|扇贝|鱿鱼|墨鱼|章鱼|海参|海鲜/],
   ['TOFU', /豆腐/],
   ['DUMPLING', /饺|馄饨|云吞|馒头|烧麦|小笼包|灌汤包/],
   ['NOODLE', /面(?!包)|米线|河粉|粉条|粉丝/],
@@ -463,6 +465,79 @@ function FoodShapes({
           />
           <circle cx="176" cy="118" r="2.4" fill={palette.leaf} />
           <circle cx="186" cy="132" r="2.1" fill={palette.leaf} />
+        </g>
+      );
+    case 'SEAFOOD':
+      return (
+        <g>
+          <ellipse
+            cx="160"
+            cy="150"
+            rx="66"
+            ry="18"
+            fill={palette.foodDeep}
+            opacity="0.24"
+          />
+          <g transform="rotate(14 196 118)">
+            <path
+              d="M196 132c-14-2-24-10-24-20 0-8 8-14 24-14s24 6 24 14c0 10-10 18-24 20Z"
+              fill="#F3D9C4"
+            />
+            <path
+              d="M196 132v-32M186 129c-3-8-4-16-3-24M206 129c3-8 4-16 3-24"
+              stroke={palette.accent}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.55"
+            />
+          </g>
+          <g transform="rotate(-6 138 128)">
+            <path
+              d="M138 148c-17-3-30-13-30-26 0-10 10-18 30-18s30 8 30 18c0 13-13 23-30 26Z"
+              fill="#F7EBDD"
+            />
+            <path
+              d="M138 148v-42M124 144c-4-10-5-20-4-30M152 144c4-10 5-20 4-30"
+              stroke={palette.accent}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              fill="none"
+              opacity="0.5"
+            />
+            <path
+              d="M138 118c-9 0-15 6-15 13 0 6 7 11 15 11s15-5 15-11c0-7-6-13-15-13Z"
+              fill={palette.food}
+            />
+            <circle cx="133" cy="126" r="3.2" fill="#F3C7A8" opacity="0.85" />
+            <circle cx="142" cy="131" r="2.2" fill="#F3C7A8" opacity="0.7" />
+            <circle cx="150" cy="121" r="2.6" fill="#FFF6E8" />
+          </g>
+          <circle
+            cx="196"
+            cy="146"
+            r="3"
+            fill="none"
+            stroke={palette.accent}
+            strokeWidth="2"
+            opacity="0.6"
+          />
+          <circle
+            cx="206"
+            cy="138"
+            r="2.2"
+            fill="none"
+            stroke={palette.accent}
+            strokeWidth="1.8"
+            opacity="0.5"
+          />
+          <path
+            d="M104 112c4-5 10-8 16-8"
+            stroke={palette.leaf}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            fill="none"
+          />
         </g>
       );
     case 'EGG':
