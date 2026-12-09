@@ -362,3 +362,13 @@ export interface AdminIngredientDto {
   usageCount: number;
   createdAt: string;
 }
+
+export type AdminCertState = 'valid' | 'expiring' | 'expired' | 'error';
+
+export interface AdminCertDto {
+  domain: string;
+  expiresAt: string | null;
+  daysLeft: number | null;
+  state: AdminCertState;
+  error: string | null;
+}

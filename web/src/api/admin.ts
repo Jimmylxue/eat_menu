@@ -1,4 +1,5 @@
 import type {
+  AdminCertDto,
   AdminDishItemDto,
   AdminFamilyItemDto,
   AdminIngredientDto,
@@ -95,6 +96,10 @@ export function adminOrders(): Promise<AdminOrderItemDto[]> {
 
 export function adminShoppingOrders(): Promise<AdminShoppingOrderDto[]> {
   return adminFetch<AdminShoppingOrderDto[]>('/shopping-orders');
+}
+
+export function adminCerts(): Promise<AdminCertDto[]> {
+  return adminFetch<AdminCertDto[]>('/certs');
 }
 
 export function adminIngredients(search?: string): Promise<AdminIngredientDto[]> {

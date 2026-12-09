@@ -39,6 +39,7 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CERTS_PROBE_DOMAINS: ${CERTS_PROBE_DOMAINS:-}
       DB_HOST: mysql
       DB_PORT: 3306
       DB_USER: ${DB_USER:-eatmenu}

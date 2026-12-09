@@ -29,6 +29,7 @@ describe.sequential('家味 API 核心流程', () => {
     process.env.SESSION_SECRET = 'eatmenu-test-secret';
     process.env.ADMIN_USERNAME = 'e2e_admin';
     process.env.ADMIN_PASSWORD = 'e2e_admin_pass';
+    process.env.CERTS_PROBE_DOMAINS = '';
 
     const { AppModule } = await import('../src/app.module.js');
     const moduleRef = await Test.createTestingModule({
@@ -223,6 +224,9 @@ describe.sequential('家味 API 核心流程', () => {
     const overview = await adminAgent.get('/api/admin/overview').expect(200);
     expect(overview.body.families).toBeGreaterThanOrEqual(1);
     expect(overview.body.ingredients).toBeGreaterThanOrEqual(1);
+
+    const certs = await adminAgent.get('/api/admin/certs').expect(200);
+    expect(certs.body).toEqual([]);
 
     const created = await adminAgent
       .post('/api/admin/ingredients')

@@ -57,4 +57,8 @@ export const env = {
     username: process.env.ADMIN_USERNAME ?? '',
     password: process.env.ADMIN_PASSWORD ?? '',
   },
+  certDomains: (process.env.CERTS_PROBE_DOMAINS ?? '')
+    .split(',')
+    .map((domain) => domain.trim())
+    .filter(Boolean),
 } as const;

@@ -4,12 +4,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { LogOut, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { LogOut, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_CATEGORY_LABELS,
   ORDER_STATUS_LABELS,
+  type AdminCertDto,
   type AdminDishItemDto,
   type AdminFamilyItemDto,
   type AdminIngredientDto,
@@ -31,6 +32,7 @@ import { cn } from '../lib/cn';
 type Tab =
   | 'ingredients'
   | 'overview'
+  | 'certs'
   | 'users'
   | 'families'
   | 'dishes'
@@ -40,6 +42,7 @@ type Tab =
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: 'ingredients', label: '食材' },
   { key: 'overview', label: '概览' },
+  { key: 'certs', label: '证书' },
   { key: 'users', label: '用户' },
   { key: 'families', label: '家庭' },
   { key: 'dishes', label: '菜品' },
@@ -227,6 +230,7 @@ function AdminDashboard({
             <IngredientsTab families={families} />
           )}
           {tab === 'overview' && <OverviewTab />}
+          {tab === 'certs' && <CertsTab />}
           {tab === 'users' && <UsersTab />}
           {tab === 'families' && <FamiliesTab rows={families} />}
           {tab === 'dishes' && <DishesTab />}
@@ -656,6 +660,123 @@ function OverviewTab() {
           </p>
         </div>
       ))}
+    </div>
+  );
+}
+
+const CERT_STATE_STYLES: Record<AdminCertDto['state'], string> = {
+  valid: 'bg-sage-soft text-sage',
+  expiring: 'bg-apricot-soft text-[#a06a38]',
+  expired: 'bg-brand-soft text-brand-deep',
+  error: 'bg-[#f1e8dd] text-muted',
+};
+
+const CERT_STATE_LABELS: Record<AdminCertDto['state'], string> = {
+  valid: '正常',
+  expiring: '即将到期',
+  expired: '已过期',
+  error: '探测失败',
+};
+
+function CertsTab() {
+  const [rows, setRows] = useState<AdminCertDto[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    setBusy(true);
+    try {
+      setRows(await adminApi.adminCerts());
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[12px] text-muted">
+          证书由服务器 certbot 自动续期，到期前 30 天开始续期尝试；数据为实时探测线上证书。
+        </p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="flex h-9 items-center gap-1.5 rounded-full bg-white/70 px-3.5 text-[12px] font-medium text-muted transition hover:text-ink disabled:opacity-60"
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', busy && 'animate-spin')} />
+          刷新
+        </button>
+      </div>
+
+      {rows === null && (
+        <p className="py-6 text-center text-[12px] text-muted">探测中…</p>
+      )}
+      {rows !== null && rows.length === 0 && (
+        <p className="py-6 text-center text-[12px] text-muted">
+          还没有配置要监测的域名（CERTS_PROBE_DOMAINS）
+        </p>
+      )}
+      {rows !== null && rows.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {rows.map((cert) => (
+            <div
+              key={cert.domain}
+              className="rounded-[18px] border border-[#eadccb]/75 bg-paper p-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-[14px] font-semibold text-ink">
+                  {cert.domain}
+                </p>
+                <span
+                  className={cn(
+                    'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium',
+                    CERT_STATE_STYLES[cert.state],
+                  )}
+                >
+                  {CERT_STATE_LABELS[cert.state]}
+                </span>
+              </div>
+              {cert.state === 'error' ? (
+                <p className="mt-2 text-[11.5px] text-muted">
+                  {cert.error ?? '探测失败'}
+                </p>
+              ) : (
+                <>
+                  <p className="mt-2 text-[22px] font-semibold tracking-tight text-ink">
+                    {cert.daysLeft !== null && cert.daysLeft >= 0 ? (
+                      <>
+                        {cert.daysLeft}
+                        <span className="ml-1 text-[12px] font-normal text-muted">
+                          天后到期
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[16px] text-brand-deep">
+                        已过期 {Math.abs(cert.daysLeft ?? 0)} 天
+                      </span>
+                    )}
+                  </p>
+                  {cert.expiresAt && (
+                    <p className="mt-0.5 text-[11.5px] text-muted">
+                      {new Intl.DateTimeFormat('zh-CN', {
+                        dateStyle: 'long',
+                        timeZone: 'Asia/Shanghai',
+                      }).format(new Date(cert.expiresAt))}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

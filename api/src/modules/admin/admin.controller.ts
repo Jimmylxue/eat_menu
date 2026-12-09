@@ -14,6 +14,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import type {
+  AdminCertDto,
   AdminDishItemDto,
   AdminFamilyItemDto,
   AdminIngredientDto,
@@ -110,6 +111,12 @@ export class AdminController {
   @UseGuards(AdminAuthGuard)
   shoppingOrders(): Promise<AdminShoppingOrderDto[]> {
     return this.adminService.listShoppingOrders();
+  }
+
+  @Get('certs')
+  @UseGuards(AdminAuthGuard)
+  certs(): Promise<AdminCertDto[]> {
+    return this.adminService.listCerts();
   }
 
   @Get('ingredients')

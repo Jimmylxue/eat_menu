@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import {
   ConflictException,
   ForbiddenException,
@@ -10,6 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import type {
+  AdminCertDto,
   AdminDishItemDto,
   AdminFamilyItemDto,
   AdminIngredientDto,
@@ -190,8 +192,7 @@ export class AdminService {
     }));
   }
 
-  async listShoppingOrders(): Promise<AdminShoppingOrderDto[]> {
-    const rows = await this.shoppingOrders.find({
+  async listShoppingOrders(): Promise<AdminShoppingOrderDto[]> {    const rows = await this.shoppingOrders.find({
       relations: { family: true, items: true },
       order: { createdAt: 'DESC' },
       take: 100,
@@ -234,6 +235,86 @@ export class AdminService {
     return rows.map((ingredient) =>
       this.toIngredientDto(ingredient, countMap.get(ingredient.id) ?? 0),
     );
+  }
+
+  async listCerts(): Promise<AdminCertDto[]> {
+    return Promise.all(env.certDomains.map((domain) => this.probeCert(domain)));
+  }
+
+  private probeCert(domain: string): Promise<AdminCertDto> {
+    return new Promise((resolve) => {
+      let socket: TLSSocket | undefined;
+      let settled = false;
+      const settle = (result: AdminCertDto) => {
+        if (settled) return;
+        settled = true;
+        socket?.destroy();
+        resolve(result);
+      };
+
+      socket = tlsConnect(
+        { host: domain, port: 443, servername: domain, timeout: 5000 },
+        () => {
+          try {
+            const cert = socket?.getPeerCertificate();
+            const expiresAt = cert?.valid_to
+              ? new Date(cert.valid_to)
+              : null;
+            if (!expiresAt || Number.isNaN(expiresAt.getTime())) {
+              settle({
+                domain,
+                expiresAt: null,
+                daysLeft: null,
+                state: 'error',
+                error: '无法解析证书有效期',
+              });
+              return;
+            }
+            const daysLeft = Math.floor(
+              (expiresAt.getTime() - Date.now()) / 86_400_000,
+            );
+            settle({
+              domain,
+              expiresAt: expiresAt.toISOString(),
+              daysLeft,
+              state:
+                daysLeft < 0
+                  ? 'expired'
+                  : daysLeft <= 30
+                    ? 'expiring'
+                    : 'valid',
+              error: null,
+            });
+          } catch (error) {
+            settle({
+              domain,
+              expiresAt: null,
+              daysLeft: null,
+              state: 'error',
+              error: error instanceof Error ? error.message : '解析失败',
+            });
+          }
+        },
+      );
+      socket.on('timeout', () =>
+        settle({
+          domain,
+          expiresAt: null,
+          daysLeft: null,
+          state: 'error',
+          error: '连接超时',
+        }),
+      );
+      socket.on('error', (error) =>
+        settle({
+          domain,
+          expiresAt: null,
+          daysLeft: null,
+          state: 'error',
+          error: error.message,
+        }),
+      );
+    });
   }
 
   async createIngredient(
