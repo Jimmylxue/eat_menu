@@ -4,7 +4,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { LogOut, Pencil, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { LogOut, Pencil, Plus, RefreshCw, ScanLine, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   INGREDIENT_CATEGORIES,
@@ -24,6 +24,7 @@ import {
 import * as adminApi from '../api/admin';
 import { AdminApiError } from '../api/admin';
 import { Button } from '../components/Button';
+import { AdminIngredientScanner } from '../components/AdminIngredientScanner';
 import { Chip } from '../components/Chip';
 import { FormField, inputClass, textareaClass } from '../components/FormField';
 import { Sheet } from '../components/Sheet';
@@ -323,6 +324,7 @@ function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
   const [form, setForm] = useState<IngredientForm>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminIngredientDto | null>(
     null,
   );
@@ -425,14 +427,24 @@ function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
           onChange={setSearch}
           placeholder="搜索食材名称"
         />
-        <button
-          type="button"
-          onClick={openCreate}
-          className="flex h-10 items-center gap-1.5 rounded-2xl bg-brand px-4 text-[13px] font-medium text-white shadow-[0_8px_18px_-8px_rgba(201,85,63,0.7)]"
-        >
-          <Plus className="h-4 w-4" />
-          添加食材
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setScanOpen(true)}
+            className="flex h-10 items-center gap-1.5 rounded-2xl bg-white/70 px-4 text-[13px] font-medium text-ink-soft transition hover:bg-white"
+          >
+            <ScanLine className="h-4 w-4 text-[#b57638]" />
+            拍照识食材
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="flex h-10 items-center gap-1.5 rounded-2xl bg-brand px-4 text-[13px] font-medium text-white shadow-[0_8px_18px_-8px_rgba(201,85,63,0.7)]"
+          >
+            <Plus className="h-4 w-4" />
+            添加食材
+          </button>
+        </div>
       </div>
 
       <Panel>
@@ -624,6 +636,13 @@ function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
           </Button>
         </div>
       </Sheet>
+
+      <AdminIngredientScanner
+        open={scanOpen}
+        families={families}
+        onClose={() => setScanOpen(false)}
+        onSaved={() => setReload((value) => value + 1)}
+      />
     </div>
   );
 }

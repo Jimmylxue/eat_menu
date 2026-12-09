@@ -1,11 +1,15 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsIn,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
 import {
   INGREDIENT_CATEGORIES,
@@ -87,4 +91,34 @@ export class AdminUpdateIngredientDto {
   @IsString()
   @MaxLength(200)
   note?: string | null;
+}
+
+export class AdminRecognizeDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsUUID('4', { message: '家庭 ID 格式不正确' })
+  familyId?: string;
+}
+
+export class AdminBatchAddIngredientItemDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60, { message: '食材名称需为 1-60 个字符' })
+  name: string;
+
+  @IsOptional()
+  @IsIn(INGREDIENT_CATEGORIES)
+  category?: IngredientCategory | null;
+}
+
+export class AdminBatchAddIngredientsDto {
+  @IsUUID('4', { message: '家庭 ID 格式不正确' })
+  familyId: string;
+
+  @IsArray()
+  @ArrayMinSize(1, { message: '至少选择一个食材' })
+  @ArrayMaxSize(20, { message: '一次最多添加 20 种食材' })
+  @ValidateNested({ each: true })
+  @Type(() => AdminBatchAddIngredientItemDto)
+  items: AdminBatchAddIngredientItemDto[];
 }

@@ -9,8 +9,11 @@ import {
   Post,
   Query,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import type {
@@ -23,15 +26,20 @@ import type {
   AdminSessionDto,
   AdminShoppingOrderDto,
   AdminUserItemDto,
+  AdminBatchCreateIngredientsResultDto,
+  IngredientRecognitionDto,
 } from '@eatmenu/shared';
 import {
   ADMIN_COOKIE,
   ADMIN_SESSION_MAX_AGE,
 } from '../../common/constants.js';
 import { env } from '../../config/env.js';
+import { imageMulterOptions } from '../uploads/multer.options.js';
 import {
+  AdminBatchAddIngredientsDto,
   AdminCreateIngredientDto,
   AdminLoginDto,
+  AdminRecognizeDto,
   AdminSearchQueryDto,
   AdminUpdateIngredientDto,
 } from './admin.dto.js';
@@ -134,6 +142,27 @@ export class AdminController {
     @Body() dto: AdminCreateIngredientDto,
   ): Promise<AdminIngredientDto> {
     return this.adminService.createIngredient(dto);
+  }
+
+  @Post('ingredients/recognize')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('photo', imageMulterOptions))
+  recognizeIngredients(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() dto: AdminRecognizeDto,
+  ): Promise<IngredientRecognitionDto> {
+    return this.adminService.recognizeIngredients(file, dto.familyId);
+  }
+
+  @Post('ingredients/batch')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(201)
+  batchCreateIngredients(
+    @Body() dto: AdminBatchAddIngredientsDto,
+  ): Promise<AdminBatchCreateIngredientsResultDto> {
+    return this.adminService.batchCreateIngredients(dto.familyId, dto.items);
   }
 
   @Patch('ingredients/:id')

@@ -19,8 +19,11 @@ import type {
   AdminOverviewDto,
   AdminShoppingOrderDto,
   AdminUserItemDto,
+  AdminBatchCreateIngredientsResultDto,
+  IngredientRecognitionDto,
 } from '@eatmenu/shared';
 import { isDuplicateEntry } from '../../common/db-errors.js';
+import { recognizeIngredientsFromImage } from '../../common/ingredient-vision.js';
 import { env } from '../../config/env.js';
 import {
   Dish,
@@ -33,6 +36,7 @@ import {
   User,
 } from '../../entities/index.js';
 import type {
+  AdminBatchAddIngredientItemDto,
   AdminCreateIngredientDto,
   AdminLoginDto,
   AdminSearchQueryDto,
@@ -315,6 +319,65 @@ export class AdminService {
         }),
       );
     });
+  }
+
+  async recognizeIngredients(
+    file: { buffer: Buffer; mimetype: string } | undefined,
+    familyId?: string,
+  ): Promise<IngredientRecognitionDto> {
+    const items = await recognizeIngredientsFromImage(file);
+    let existingNames = new Set<string>();
+    if (familyId) {
+      const family = await this.families.findOne({
+        where: { id: familyId },
+      });
+      if (!family) throw new NotFoundException('家庭不存在');
+      const rows = await this.ingredients.find({
+        where: { familyId },
+        select: { name: true },
+      });
+      existingNames = new Set(
+        rows.map((row) => row.name.trim().toLowerCase()),
+      );
+    }
+    return {
+      items: items.map((item) => ({
+        name: item.name,
+        category: item.category,
+        exists: existingNames.has(item.name.toLowerCase()),
+      })),
+    };
+  }
+
+  async batchCreateIngredients(
+    familyId: string,
+    items: AdminBatchAddIngredientItemDto[],
+  ): Promise<AdminBatchCreateIngredientsResultDto> {
+    const family = await this.families.findOne({ where: { id: familyId } });
+    if (!family) throw new NotFoundException('家庭不存在');
+
+    const created: AdminIngredientDto[] = [];
+    const skipped: string[] = [];
+    for (const item of items) {
+      try {
+        created.push(
+          await this.createIngredient({
+            familyId,
+            name: item.name,
+            category: item.category ?? null,
+            defaultUnit: null,
+            note: null,
+          }),
+        );
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          skipped.push(item.name);
+          continue;
+        }
+        throw error;
+      }
+    }
+    return { created, skipped };
   }
 
   async createIngredient(

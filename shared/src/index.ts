@@ -387,3 +387,8 @@ export interface AdminCertDto {
   state: AdminCertState;
   error: string | null;
 }
+
+export interface AdminBatchCreateIngredientsResultDto {
+  created: AdminIngredientDto[];
+  skipped: string[];
+}

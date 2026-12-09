@@ -8,7 +8,9 @@ import type {
   AdminSessionDto,
   AdminShoppingOrderDto,
   AdminUserItemDto,
+  AdminBatchCreateIngredientsResultDto,
   IngredientCategory,
+  IngredientRecognitionDto,
 } from '@eatmenu/shared';
 
 export class AdminApiError extends Error {
@@ -135,4 +137,30 @@ export function adminUpdateIngredient(
 
 export function adminDeleteIngredient(id: string): Promise<void> {
   return adminFetch<void>(`/ingredients/${id}`, { method: 'DELETE' });
+}
+
+export function adminRecognizeIngredients(
+  file: File,
+  familyId?: string,
+): Promise<IngredientRecognitionDto> {
+  const form = new FormData();
+  form.append('photo', file);
+  if (familyId) form.append('familyId', familyId);
+  return adminFetch<IngredientRecognitionDto>('/ingredients/recognize', {
+    method: 'POST',
+    body: form,
+  });
+}
+
+export function adminBatchCreateIngredients(
+  familyId: string,
+  items: Array<{ name: string; category?: IngredientCategory | null }>,
+): Promise<AdminBatchCreateIngredientsResultDto> {
+  return adminFetch<AdminBatchCreateIngredientsResultDto>(
+    '/ingredients/batch',
+    {
+      method: 'POST',
+      body: JSON.stringify({ familyId, items }),
+    },
+  );
 }

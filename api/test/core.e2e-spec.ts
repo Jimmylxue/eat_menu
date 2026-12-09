@@ -278,6 +278,26 @@ describe.sequential('家味 API 核心流程', () => {
       .get('/api/admin/ingredients?search=后台改的')
       .expect(200);
     expect(after.body).toHaveLength(0);
+
+    await adminAgent
+      .post('/api/admin/ingredients/recognize')
+      .field('familyId', familyId)
+      .attach('photo', Buffer.from('fake-image'), 'test.jpg')
+      .expect(503);
+
+    const adminBatch = await adminAgent
+      .post('/api/admin/ingredients/batch')
+      .send({
+        familyId,
+        items: [
+          { name: '后台识图酱', category: 'CONDIMENT' },
+          { name: '五花肉' },
+        ],
+      })
+      .expect(201);
+    expect(adminBatch.body.created).toHaveLength(1);
+    expect(adminBatch.body.created[0].name).toBe('后台识图酱');
+    expect(adminBatch.body.skipped).toEqual(['五花肉']);
   });
 
   it('第二个账号可以用邀请码加入家庭', async () => {
