@@ -24,6 +24,7 @@ import {
 import * as adminApi from '../api/admin';
 import { AdminApiError } from '../api/admin';
 import { Button } from '../components/Button';
+import { AdminDishScanner } from '../components/AdminDishScanner';
 import { AdminIngredientScanner } from '../components/AdminIngredientScanner';
 import { Chip } from '../components/Chip';
 import { FormField, inputClass, textareaClass } from '../components/FormField';
@@ -234,7 +235,7 @@ function AdminDashboard({
           {tab === 'certs' && <CertsTab />}
           {tab === 'users' && <UsersTab />}
           {tab === 'families' && <FamiliesTab rows={families} />}
-          {tab === 'dishes' && <DishesTab />}
+          {tab === 'dishes' && <DishesTab families={families} />}
           {tab === 'orders' && <OrdersTab />}
           {tab === 'shopping' && <ShoppingTab />}
         </div>
@@ -974,11 +975,13 @@ function FamiliesTab({ rows }: { rows: AdminFamilyItemDto[] }) {
   );
 }
 
-function DishesTab() {
+function DishesTab({ families }: { families: AdminFamilyItemDto[] }) {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [rows, setRows] = useState<AdminDishItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  const [scanOpen, setScanOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -997,15 +1000,25 @@ function DishesTab() {
     return () => {
       cancelled = true;
     };
-  }, [deferredSearch]);
+  }, [deferredSearch, reload]);
 
   return (
     <div className="space-y-3">
-      <SearchInput
-        value={search}
-        onChange={setSearch}
-        placeholder="搜索菜品名称"
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="搜索菜品名称"
+        />
+        <button
+          type="button"
+          onClick={() => setScanOpen(true)}
+          className="flex h-10 items-center gap-1.5 rounded-2xl bg-white/70 px-4 text-[13px] font-medium text-ink-soft transition hover:bg-white"
+        >
+          <ScanLine className="h-4 w-4 text-[#b57638]" />
+          拍照创建菜品
+        </button>
+      </div>
       <Panel>
         <table className="w-full text-left text-[12.5px]">
           <TableHead
@@ -1038,6 +1051,13 @@ function DishesTab() {
           </tbody>
         </table>
       </Panel>
+
+      <AdminDishScanner
+        open={scanOpen}
+        families={families}
+        onClose={() => setScanOpen(false)}
+        onSaved={() => setReload((value) => value + 1)}
+      />
     </div>
   );
 }

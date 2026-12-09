@@ -10,6 +10,8 @@ import {
   ShoppingOrder,
   User,
 } from '../../entities/index.js';
+import { DishesModule } from '../dishes/dishes.module.js';
+import { UploadsModule } from '../uploads/uploads.module.js';
 import { AdminController } from './admin.controller.js';
 import { AdminAuthGuard } from './admin.guard.js';
 import { AdminService } from './admin.service.js';
@@ -26,6 +28,8 @@ import { AdminService } from './admin.service.js';
       MealOrder,
       ShoppingOrder,
     ]),
+    DishesModule,
+    UploadsModule,
   ],
   controllers: [AdminController],
   providers: [AdminService, AdminAuthGuard],

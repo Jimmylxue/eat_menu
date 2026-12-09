@@ -12,9 +12,11 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import type {
   DishDetailDto,
   DishDto,
+  DishRecognitionDto,
 } from '@eatmenu/shared';
 import { CurrentMembership } from '../../common/decorators/current-membership.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -61,6 +63,15 @@ export class DishesController {
     @Param('id') id: string,
   ): Promise<DishDetailDto> {
     return this.dishesService.getDetail(membership.familyId, id);
+  }
+
+  @Post('recognize')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('photo', imageMulterOptions))
+  recognize(
+    @UploadedFile() file?: Express.Multer.File,
+  ): Promise<DishRecognitionDto> {
+    return this.dishesService.recognizeDish(file);
   }
 
   @Post()

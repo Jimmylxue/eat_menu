@@ -1,16 +1,12 @@
-import {
-  BadGatewayException,
-  BadRequestException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadGatewayException } from '@nestjs/common';
 import {
   INGREDIENT_CATEGORIES,
   type IngredientCategory,
 } from '@eatmenu/shared';
-import { env } from '../config/env.js';
-
-const VISION_API_URL =
-  'https://open.bigmodel.cn/api/paas/v4/chat/completions';
+import {
+  extractVisionJson,
+  zhipuVisionRequest,
+} from './zhipu-vision.js';
 
 const RECOGNIZE_PROMPT =
   '你是家庭食材识别助手。请识别图片里所有可用于做饭的食材（蔬菜、肉类、蛋、水产、豆制品、主食、调料等），忽略厨具和餐具。' +
@@ -26,86 +22,8 @@ export interface RecognizedIngredient {
 export async function recognizeIngredientsFromImage(
   file: { buffer: Buffer; mimetype: string } | undefined,
 ): Promise<RecognizedIngredient[]> {
-  if (!file?.buffer?.length) {
-    throw new BadRequestException('请上传一张食材图片');
-  }
-  const apiKey = env.vision.apiKey;
-  if (!apiKey) {
-    throw new ServiceUnavailableException(
-      '识图服务未配置，请联系管理员设置 ZHIPU_API_KEY',
-    );
-  }
-  const content = await callVisionApi(apiKey, file);
-  return parseRecognizedItems(content);
-}
-
-async function callVisionApi(
-  apiKey: string,
-  file: { buffer: Buffer; mimetype: string },
-): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30_000);
-  try {
-    const response = await fetch(VISION_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: env.vision.model,
-        temperature: 0.1,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'image_url',
-                image_url: {
-                  url: `data:${file.mimetype};base64,${file.buffer.toString('base64')}`,
-                },
-              },
-              { type: 'text', text: RECOGNIZE_PROMPT },
-            ],
-          },
-        ],
-      }),
-    });
-    if (!response.ok) {
-      throw new BadGatewayException('识图服务暂时不可用，请稍后重试');
-    }
-    const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    return data.choices?.[0]?.message?.content;
-  } catch (error) {
-    if (error instanceof BadGatewayException) throw error;
-    throw new BadGatewayException('图片识别失败，请稍后重试');
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function parseRecognizedItems(content: unknown): RecognizedIngredient[] {
-  const text =
-    typeof content === 'string'
-      ? content
-      : Array.isArray(content)
-        ? content
-            .map((part) => (part as { text?: string })?.text ?? '')
-            .join('')
-        : '';
-  const matched = text.match(/\[[\s\S]*\]/);
-  if (!matched) {
-    throw new BadGatewayException('没能识别出食材，换张清晰的图片试试');
-  }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(matched[0]);
-  } catch {
-    throw new BadGatewayException('没能识别出食材，换张清晰的图片试试');
-  }
+  const content = await zhipuVisionRequest(file, RECOGNIZE_PROMPT);
+  const raw = extractVisionJson(content, /\[[\s\S]*\]/);
   if (!Array.isArray(raw)) {
     throw new BadGatewayException('没能识别出食材，换张清晰的图片试试');
   }

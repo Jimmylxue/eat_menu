@@ -20,11 +20,16 @@ import type {
   AdminShoppingOrderDto,
   AdminUserItemDto,
   AdminBatchCreateIngredientsResultDto,
+  DishDetailDto,
+  DishRecognitionDto,
   IngredientRecognitionDto,
 } from '@eatmenu/shared';
 import { isDuplicateEntry } from '../../common/db-errors.js';
+import { recognizeDishFromImage } from '../../common/dish-vision.js';
 import { recognizeIngredientsFromImage } from '../../common/ingredient-vision.js';
 import { env } from '../../config/env.js';
+import { DishesService } from '../dishes/dishes.service.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 import {
   Dish,
   DishIngredient,
@@ -37,6 +42,7 @@ import {
 } from '../../entities/index.js';
 import type {
   AdminBatchAddIngredientItemDto,
+  AdminCreateDishDto,
   AdminCreateIngredientDto,
   AdminIngredientQueryDto,
   AdminLoginDto,
@@ -67,6 +73,8 @@ export class AdminService {
     @InjectRepository(ShoppingOrder)
     private readonly shoppingOrders: Repository<ShoppingOrder>,
     private readonly jwtService: JwtService,
+    private readonly dishesService: DishesService,
+    private readonly uploadsService: UploadsService,
   ) {}
 
   private ensureEnabled(): void {
@@ -346,6 +354,28 @@ export class AdminService {
         }),
       );
     });
+  }
+
+  async recognizeDish(
+    file: { buffer: Buffer; mimetype: string } | undefined,
+  ): Promise<DishRecognitionDto> {
+    return recognizeDishFromImage(file);
+  }
+
+  async createDish(
+    familyId: string,
+    dto: AdminCreateDishDto,
+    file?: { buffer: Buffer; mimetype: string; originalname: string },
+  ): Promise<DishDetailDto> {
+    const family = await this.families.findOne({ where: { id: familyId } });
+    if (!family) throw new NotFoundException('家庭不存在');
+    const imagePath = file
+      ? await this.uploadsService.saveDishImage(
+          file as Express.Multer.File,
+          familyId,
+        )
+      : null;
+    return this.dishesService.create(familyId, family.ownerId, dto, imagePath);
   }
 
   async recognizeIngredients(

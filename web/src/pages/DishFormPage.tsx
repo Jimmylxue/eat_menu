@@ -4,6 +4,7 @@ import {
   Carrot,
   LoaderCircle,
   Plus,
+  ScanLine,
   Trash2,
   X,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import {
   INGREDIENT_CATEGORIES,
   INGREDIENT_CATEGORY_LABELS,
   type DishCategory,
+  type DishRecognitionDto,
   type IngredientCategory,
 } from '@eatmenu/shared';
 import {
@@ -30,6 +32,7 @@ import { ApiError } from '../api/client';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { DishPlaceholder } from '../components/DishPlaceholder';
+import { DishScanSheet } from '../components/DishScanSheet';
 import { FormField, inputClass, textareaClass } from '../components/FormField';
 import { PageHeader } from '../components/PageHeader';
 import { PageSpinner } from '../components/Loading';
@@ -78,6 +81,7 @@ export function DishFormPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [ingredientSheetOpen, setIngredientSheetOpen] = useState(false);
   const [newIngredientName, setNewIngredientName] = useState('');
@@ -339,6 +343,21 @@ export function DishFormPage() {
 
   const pending = createDish.isPending || updateDish.isPending;
 
+  const handleScanned = (file: File, dish: DishRecognitionDto) => {
+    setName(dish.name);
+    setCategory(dish.category);
+    setDescription(dish.description);
+    if (dish.tags.length > 0) {
+      setTags((current) =>
+        Array.from(new Set([...current, ...dish.tags])).slice(0, 8),
+      );
+    }
+    setRemoveImage(false);
+    setPhoto(file);
+    setFormError(null);
+    toast.success('已根据照片填好菜名、分类、描述和标签，确认后保存');
+  };
+
   return (
     <>
       <PageHeader
@@ -346,6 +365,28 @@ export function DishFormPage() {
         subtitle={isEdit ? '把这道菜记得更完整一点' : '把家里的味道记下来'}
         backTo={isEdit ? `/dishes/${id}` : '/dishes'}
       />
+
+      {!isEdit && (
+        <div className="px-5 pt-2">
+          <button
+            type="button"
+            onClick={() => setScanOpen(true)}
+            className="flex w-full items-center gap-3 rounded-[20px] border border-dashed border-[#dfcfbc] bg-[#fdf8f0] px-4 py-3 text-left transition hover:border-brand/40"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-apricot-soft text-[#b57638]">
+              <ScanLine className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-medium text-ink">
+                拍照识菜品
+              </span>
+              <span className="mt-0.5 block text-[11px] text-muted">
+                传一张成菜照片，自动填写菜名、分类、描述和标签
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="animate-fade-up px-5 pb-8 pt-2">
         <div className="relative overflow-hidden rounded-[24px] border border-line bg-paper">
@@ -765,6 +806,12 @@ export function DishFormPage() {
           </div>
         </div>
       </Sheet>
+
+      <DishScanSheet
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+        onRecognized={handleScanned}
+      />
     </>
   );
 }

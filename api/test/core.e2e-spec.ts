@@ -161,6 +161,11 @@ describe.sequential('家味 API 核心流程', () => {
       .attach('photo', Buffer.from('fake-image'), 'test.jpg')
       .expect(503);
 
+    await agentA
+      .post('/api/dishes/recognize')
+      .attach('photo', Buffer.from('fake-image'), 'test.jpg')
+      .expect(503);
+
     const batch = await agentA
       .post('/api/ingredients/batch')
       .send({
@@ -293,6 +298,11 @@ describe.sequential('家味 API 核心流程', () => {
     await adminAgent
       .post('/api/admin/ingredients/recognize')
       .field('familyId', familyId)
+      .attach('photo', Buffer.from('fake-image'), 'test.jpg')
+      .expect(503);
+
+    await adminAgent
+      .post('/api/admin/dishes/recognize')
       .attach('photo', Buffer.from('fake-image'), 'test.jpg')
       .expect(503);
 
@@ -493,5 +503,23 @@ describe.sequential('家味 API 核心流程', () => {
       .expect(201);
     const dishes = await agentA.get('/api/dishes').expect(200);
     expect(dishes.body).toHaveLength(0);
+  });
+
+  it('站长后台可以为家庭创建菜品', async () => {
+    const mine = await agentA.get('/api/families/mine').expect(200);
+
+    const created = await adminAgent
+      .post('/api/admin/dishes')
+      .field('familyId', mine.body.id)
+      .field('name', '后台测试菜')
+      .field('category', 'OTHER')
+      .field('description', '后台创建的测试菜品')
+      .field('tags', JSON.stringify(['测试']))
+      .expect(201);
+    expect(created.body.name).toBe('后台测试菜');
+
+    const dishes = await agentA.get('/api/dishes').expect(200);
+    expect(dishes.body).toHaveLength(1);
+    expect(dishes.body[0].name).toBe('后台测试菜');
   });
 });

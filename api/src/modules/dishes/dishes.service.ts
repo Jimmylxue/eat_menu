@@ -11,8 +11,10 @@ import type {
   DishDetailDto,
   DishDto,
   DishIngredientDto,
+  DishRecognitionDto,
   DishSort,
 } from '@eatmenu/shared';
+import { recognizeDishFromImage } from '../../common/dish-vision.js';
 import {
   CookRecord,
   Dish,
@@ -98,6 +100,12 @@ export class DishesService {
       recentCooks: recentCookDtos,
       cookedToday,
     };
+  }
+
+  async recognizeDish(
+    file: { buffer: Buffer; mimetype: string } | undefined,
+  ): Promise<DishRecognitionDto> {
+    return recognizeDishFromImage(file);
   }
 
   async create(

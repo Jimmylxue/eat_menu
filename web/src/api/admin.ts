@@ -9,6 +9,9 @@ import type {
   AdminShoppingOrderDto,
   AdminUserItemDto,
   AdminBatchCreateIngredientsResultDto,
+  DishCategory,
+  DishDetailDto,
+  DishRecognitionDto,
   IngredientCategory,
   IngredientRecognitionDto,
 } from '@eatmenu/shared';
@@ -106,6 +109,40 @@ export function adminShoppingOrders(): Promise<AdminShoppingOrderDto[]> {
 
 export function adminCerts(): Promise<AdminCertDto[]> {
   return adminFetch<AdminCertDto[]>('/certs');
+}
+
+export function adminRecognizeDish(file: File): Promise<DishRecognitionDto> {
+  const form = new FormData();
+  form.append('photo', file);
+  return adminFetch<DishRecognitionDto>('/dishes/recognize', {
+    method: 'POST',
+    body: form,
+  });
+}
+
+export interface AdminDishCreateInput {
+  familyId: string;
+  name: string;
+  category: DishCategory;
+  description: string;
+  tags: string[];
+  photo?: File | null;
+}
+
+export function adminCreateDish(
+  input: AdminDishCreateInput,
+): Promise<DishDetailDto> {
+  const form = new FormData();
+  form.append('familyId', input.familyId);
+  form.append('name', input.name);
+  form.append('category', input.category);
+  form.append('description', input.description);
+  form.append('tags', JSON.stringify(input.tags));
+  if (input.photo) form.append('photo', input.photo);
+  return adminFetch<DishDetailDto>('/dishes', {
+    method: 'POST',
+    body: form,
+  });
 }
 
 export interface AdminIngredientFilters {

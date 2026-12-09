@@ -5,6 +5,7 @@ import type {
   DishCategory,
   DishDetailDto,
   DishDto,
+  DishRecognitionDto,
   DishSort,
   FamilyDto,
   HomeDto,
@@ -242,8 +243,20 @@ export function useCookDish() {
   });
 }
 
-export function useRandomDishes() {
+export function useRecognizeDish() {
   return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append('photo', file);
+      return api<DishRecognitionDto>('/dishes/recognize', {
+        method: 'POST',
+        body: form,
+      });
+    },
+  });
+}
+
+export function useRandomDishes() {  return useMutation({
     mutationFn: (params: {
       count: number;
       categories?: DishCategory[];

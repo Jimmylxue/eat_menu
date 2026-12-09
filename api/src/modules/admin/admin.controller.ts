@@ -27,6 +27,8 @@ import type {
   AdminShoppingOrderDto,
   AdminUserItemDto,
   AdminBatchCreateIngredientsResultDto,
+  DishDetailDto,
+  DishRecognitionDto,
   IngredientRecognitionDto,
 } from '@eatmenu/shared';
 import {
@@ -37,6 +39,7 @@ import { env } from '../../config/env.js';
 import { imageMulterOptions } from '../uploads/multer.options.js';
 import {
   AdminBatchAddIngredientsDto,
+  AdminCreateDishDto,
   AdminCreateIngredientDto,
   AdminIngredientQueryDto,
   AdminLoginDto,
@@ -108,6 +111,28 @@ export class AdminController {
   @UseGuards(AdminAuthGuard)
   dishes(@Query() query: AdminSearchQueryDto): Promise<AdminDishItemDto[]> {
     return this.adminService.listDishes(query);
+  }
+
+  @Post('dishes/recognize')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('photo', imageMulterOptions))
+  recognizeDish(
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<DishRecognitionDto> {
+    return this.adminService.recognizeDish(file);
+  }
+
+  @Post('dishes')
+  @UseGuards(AdminAuthGuard)
+  @HttpCode(201)
+  @UseInterceptors(FileInterceptor('photo', imageMulterOptions))
+  createDish(
+    @Body() dto: AdminCreateDishDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<DishDetailDto> {
+    return this.adminService.createDish(dto.familyId, dto, file);
   }
 
   @Get('orders')

@@ -15,6 +15,7 @@ import {
   INGREDIENT_CATEGORIES,
   type IngredientCategory,
 } from '@eatmenu/shared';
+import { DishFormDto } from '../dishes/dishes.dto.js';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -141,4 +142,9 @@ export class AdminBatchAddIngredientsDto {
   @ValidateNested({ each: true })
   @Type(() => AdminBatchAddIngredientItemDto)
   items: AdminBatchAddIngredientItemDto[];
+}
+
+export class AdminCreateDishDto extends DishFormDto {
+  @IsUUID('4', { message: '家庭 ID 格式不正确' })
+  familyId: string;
 }
