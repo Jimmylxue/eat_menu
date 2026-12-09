@@ -32,6 +32,7 @@ describe.sequential('家味 API 核心流程', () => {
     process.env.CERTS_PROBE_DOMAINS = '';
     process.env.ZHIPU_API_KEY = '';
     process.env.ZHIPU_VISION_MODEL = 'glm-4v-flash';
+    process.env.SESSION_RENEW_AFTER_HOURS = '0';
 
     const { AppModule } = await import('../src/app.module.js');
     const moduleRef = await Test.createTestingModule({
@@ -103,6 +104,16 @@ describe.sequential('家味 API 核心流程', () => {
     inviteCode = family.body.inviteCode;
     expect(family.body.members).toHaveLength(1);
     expect(family.body.members[0].role).toBe('OWNER');
+  });
+
+  it('登录态在使用中自动续期（滑动 30 天）', async () => {
+    const response = await agentA.get('/api/auth/me').expect(200);
+    const setCookie = response.headers['set-cookie'];
+    const cookieText = Array.isArray(setCookie)
+      ? setCookie.join(';')
+      : String(setCookie ?? '');
+    expect(cookieText).toContain('eatmenu_session=');
+    expect(cookieText).toContain('Max-Age=2592000');
   });
 
   it('可以维护食材并创建带食材的菜品', async () => {

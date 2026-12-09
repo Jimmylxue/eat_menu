@@ -53,6 +53,7 @@ export const env = {
   uploadDir: path.resolve(process.cwd(), uploadDir),
   webDist: path.resolve(process.cwd(), webDist),
   sessionDays: 30,
+  sessionRenewAfterHours: numberFromEnv('SESSION_RENEW_AFTER_HOURS', 24),
   admin: {
     username: process.env.ADMIN_USERNAME ?? '',
     password: process.env.ADMIN_PASSWORD ?? '',
