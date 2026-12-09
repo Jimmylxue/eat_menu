@@ -112,16 +112,7 @@ export function SettingsPage() {
 
   return (
     <div className="animate-fade-up pb-8">
-      <header className="px-5 pt-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#b28a6e]">
-          一家人的空间
-        </p>
-        <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-ink">
-          我的
-        </h1>
-      </header>
-
-      <section className="px-5 pt-5">
+      <section className="px-5 pt-6">
         <div className="rounded-[26px] border border-[#eadccb]/75 bg-paper p-4 shadow-[0_12px_28px_-24px_rgba(70,45,28,0.5)]">
           <div className="flex items-center gap-3.5">
             {user && (
