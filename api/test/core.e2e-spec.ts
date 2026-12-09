@@ -30,6 +30,8 @@ describe.sequential('家味 API 核心流程', () => {
     process.env.ADMIN_USERNAME = 'e2e_admin';
     process.env.ADMIN_PASSWORD = 'e2e_admin_pass';
     process.env.CERTS_PROBE_DOMAINS = '';
+    process.env.ZHIPU_API_KEY = '';
+    process.env.ZHIPU_VISION_MODEL = 'glm-4v-flash';
 
     const { AppModule } = await import('../src/app.module.js');
     const moduleRef = await Test.createTestingModule({
@@ -142,7 +144,24 @@ describe.sequential('家味 API 核心流程', () => {
     expect(dish.body.cookedCount).toBe(0);
   });
 
-  it('可以把食材加进买菜单，买完后手动结单进记录', async () => {
+  it('识图服务未配置时优雅报错，批量添加会跳过已存在的食材', async () => {
+    await agentA
+      .post('/api/ingredients/recognize')
+      .attach('photo', Buffer.from('fake-image'), 'test.jpg')
+      .expect(503);
+
+    const batch = await agentA
+      .post('/api/ingredients/batch')
+      .send({
+        items: [{ name: '五花肉' }, { name: '识图酱', category: 'CONDIMENT' }],
+      })
+      .expect(201);
+    expect(batch.body.created).toHaveLength(1);
+    expect(batch.body.created[0].name).toBe('识图酱');
+    expect(batch.body.skipped).toEqual(['五花肉']);
+  });
+
+  it('食材可以标进买菜单，买完后手动结单进记录', async () => {
     const added = await agentA
       .post('/api/shopping/items')
       .send({ ingredientId, buyNote: '买 2 斤' })

@@ -1,10 +1,14 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsIn,
   IsOptional,
   IsString,
   Length,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
 import {
   INGREDIENT_CATEGORIES,
@@ -44,6 +48,26 @@ export class CreateIngredientDto {
 }
 
 export class UpdateIngredientDto extends CreateIngredientDto {}
+
+export class BatchAddIngredientItemDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60, { message: '食材名称需为 1-60 个字符' })
+  name: string;
+
+  @IsOptional()
+  @IsIn(INGREDIENT_CATEGORIES)
+  category?: IngredientCategory | null;
+}
+
+export class BatchAddIngredientsDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: '至少选择一个食材' })
+  @ArrayMaxSize(20, { message: '一次最多添加 20 种食材' })
+  @ValidateNested({ each: true })
+  @Type(() => BatchAddIngredientItemDto)
+  items: BatchAddIngredientItemDto[];
+}
 
 export class IngredientListQueryDto {
   @IsOptional()

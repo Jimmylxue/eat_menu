@@ -180,6 +180,21 @@ export interface IngredientWithUsageDto extends IngredientDto {
   usageCount: number;
 }
 
+export interface RecognizedIngredientDto {
+  name: string;
+  category: IngredientCategory;
+  exists: boolean;
+}
+
+export interface IngredientRecognitionDto {
+  items: RecognizedIngredientDto[];
+}
+
+export interface BatchCreateIngredientsResultDto {
+  created: IngredientDto[];
+  skipped: string[];
+}
+
 export interface OrderItemDto {
   id: string;
   dishId: string;

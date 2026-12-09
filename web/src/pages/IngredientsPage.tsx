@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Pencil,
   Plus,
+  ScanLine,
   Search,
   ShoppingBasket,
   Trash2,
@@ -36,6 +37,7 @@ import { PageHeader } from '../components/PageHeader';
 import { PageSpinner } from '../components/Loading';
 import { Sheet } from '../components/Sheet';
 import { ShoppingListCard } from '../components/ShoppingListCard';
+import { IngredientScanner } from '../components/IngredientScanner';
 import { cn } from '../lib/cn';
 
 interface IngredientForm {
@@ -71,6 +73,7 @@ export function IngredientsPage() {
   const [buyTarget, setBuyTarget] = useState<IngredientDto | null>(null);
   const [buyNoteInput, setBuyNoteInput] = useState('');
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
 
   const openCreate = () => {
     setEditing(null);
@@ -185,6 +188,14 @@ export function IngredientsPage() {
         backTo="/settings"
         action={
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setScanOpen(true)}
+              aria-label="拍照识食材"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-white/65 text-ink-soft transition hover:bg-white active:scale-95"
+            >
+              <ScanLine className="h-[18px] w-[18px]" />
+            </button>
             <button
               type="button"
               onClick={() => navigate('/shopping')}
@@ -393,6 +404,11 @@ export function IngredientsPage() {
           </div>
         </div>
       </Sheet>
+
+      <IngredientScanner
+        open={scanOpen}
+        onClose={() => setScanOpen(false)}
+      />
 
       <Sheet
         open={sheetOpen}

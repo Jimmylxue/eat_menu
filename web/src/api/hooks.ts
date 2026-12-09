@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  BatchCreateIngredientsResultDto,
   CreateOrderPayload,
   DishCategory,
   DishDetailDto,
@@ -9,6 +10,7 @@ import type {
   HomeDto,
   IngredientCategory,
   IngredientDto,
+  IngredientRecognitionDto,
   MeDto,
   OrderDto,
   ShoppingCurrentDto,
@@ -319,6 +321,37 @@ export function useDeleteIngredient() {
         queryKey: queryKeys.ingredients,
       });
       invalidateDishData(queryClient);
+    },
+  });
+}
+
+export function useRecognizeIngredients() {
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append('photo', file);
+      return api<IngredientRecognitionDto>('/ingredients/recognize', {
+        method: 'POST',
+        body: form,
+      });
+    },
+  });
+}
+
+export function useBatchCreateIngredients() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      items: Array<{ name: string; category?: IngredientCategory | null }>,
+    ) =>
+      apiJson<BatchCreateIngredientsResultDto>('/ingredients/batch', 'POST', {
+        items,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.ingredients,
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.home });
     },
   });
 }

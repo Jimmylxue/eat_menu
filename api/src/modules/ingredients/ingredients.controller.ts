@@ -8,15 +8,25 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import type { IngredientDto } from '@eatmenu/shared';
+import { Throttle } from '@nestjs/throttler';
+import { FileInterceptor } from '@nestjs/platform-express';
+import type {
+  BatchCreateIngredientsResultDto,
+  IngredientDto,
+  IngredientRecognitionDto,
+} from '@eatmenu/shared';
 import { CurrentMembership } from '../../common/decorators/current-membership.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { FamilyMemberGuard } from '../../common/guards/family-member.guard.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import type { FamilyMember, User } from '../../entities/index.js';
+import { imageMulterOptions } from '../uploads/multer.options.js';
 import {
+  BatchAddIngredientsDto,
   CreateIngredientDto,
   IngredientListQueryDto,
   UpdateIngredientDto,
@@ -44,6 +54,31 @@ export class IngredientsController {
     @Body() dto: CreateIngredientDto,
   ): Promise<IngredientDto> {
     return this.ingredientsService.create(
+      membership.familyId,
+      user.id,
+      dto,
+    );
+  }
+
+  @Post('recognize')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @UseInterceptors(FileInterceptor('photo', imageMulterOptions))
+  recognize(
+    @CurrentMembership() membership: FamilyMember,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<IngredientRecognitionDto> {
+    return this.ingredientsService.recognize(membership.familyId, file);
+  }
+
+  @Post('batch')
+  @HttpCode(201)
+  batchCreate(
+    @CurrentMembership() membership: FamilyMember,
+    @CurrentUser() user: User,
+    @Body() dto: BatchAddIngredientsDto,
+  ): Promise<BatchCreateIngredientsResultDto> {
+    return this.ingredientsService.batchCreate(
       membership.familyId,
       user.id,
       dto,

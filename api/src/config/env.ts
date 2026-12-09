@@ -61,4 +61,8 @@ export const env = {
     .split(',')
     .map((domain) => domain.trim())
     .filter(Boolean),
+  vision: {
+    apiKey: process.env.ZHIPU_API_KEY ?? '',
+    model: process.env.ZHIPU_VISION_MODEL ?? 'glm-4v-flash',
+  },
 } as const;
