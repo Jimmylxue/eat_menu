@@ -105,4 +105,20 @@ export class FamiliesController {
   ): Promise<void> {
     await this.familiesService.removeMember(membership.familyId, id);
   }
+
+  @Post('leave')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(204)
+  async leave(@CurrentUser() user: User): Promise<void> {
+    await this.familiesService.leave(user.id);
+  }
+
+  @Delete('mine')
+  @UseGuards(JwtAuthGuard, FamilyMemberGuard, FamilyOwnerGuard)
+  @HttpCode(204)
+  async dissolve(
+    @CurrentMembership() membership: FamilyMember,
+  ): Promise<void> {
+    await this.familiesService.dissolve(membership.familyId);
+  }
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Copy,
   KeyRound,
+  LogOut,
   Pencil,
   RefreshCw,
   ShieldCheck,
@@ -11,7 +12,9 @@ import {
 import { toast } from 'sonner';
 import type { FamilyMemberDto } from '@eatmenu/shared';
 import {
+  useDissolveFamily,
   useFamily,
+  useLeaveFamily,
   useMe,
   useRegenerateInviteCode,
   useRemoveMember,
@@ -36,7 +39,10 @@ export function FamilySettingsPage() {
   const regenerateInvite = useRegenerateInviteCode();
   const resetMember = useResetMemberPassword();
   const removeMember = useRemoveMember();
+  const leaveFamily = useLeaveFamily();
+  const dissolveFamily = useDissolveFamily();
   const [renameOpen, setRenameOpen] = useState(false);
+  const [dangerOpen, setDangerOpen] = useState(false);
   const [familyName, setFamilyName] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
   const [resetTarget, setResetTarget] = useState<FamilyMemberDto | null>(null);
@@ -121,6 +127,23 @@ export function FamilySettingsPage() {
     } catch (error) {
       toast.error(
         error instanceof ApiError ? error.message : '移除失败',
+      );
+    }
+  };
+
+  const handleDanger = async () => {
+    setDangerOpen(false);
+    try {
+      if (isOwner) {
+        await dissolveFamily.mutateAsync();
+        toast.success('家庭已经解散');
+      } else {
+        await leaveFamily.mutateAsync();
+        toast.success('已经退出家庭');
+      }
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError ? error.message : '操作失败，请稍后再试',
       );
     }
   };
@@ -294,6 +317,31 @@ export function FamilySettingsPage() {
         )}
       </section>
 
+      <section className="mt-8 px-5">
+        <h2 className="mb-2 text-[15px] font-semibold text-[#a65a45]">
+          {isOwner ? '解散家庭' : '退出家庭'}
+        </h2>
+        <button
+          type="button"
+          onClick={() => setDangerOpen(true)}
+          className="flex w-full items-center gap-3 rounded-[22px] border border-[#eccfc7] bg-[#fdf3ef] px-4 py-3.5 text-left transition hover:bg-[#fbeee9]"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/70 text-[#a65a45]">
+            <LogOut className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-medium text-[#a65a45]">
+              {isOwner ? `解散「${data.name}」` : '退出这个家庭'}
+            </span>
+            <span className="mt-0.5 block text-[11px] leading-relaxed text-[#b07d6a]">
+              {isOwner
+                ? '全家的菜品、食材、照片和点菜记录会被删除，且不可恢复'
+                : '你添加的菜谱会留在家庭里，之后需要重新加入才能使用'}
+            </span>
+          </span>
+        </button>
+      </section>
+
       <Sheet
         open={renameOpen}
         onClose={() => setRenameOpen(false)}
@@ -367,6 +415,31 @@ export function FamilySettingsPage() {
             确认移出
           </Button>
           <Button block variant="ghost" onClick={() => setRemoveTarget(null)}>
+            先不了
+          </Button>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={dangerOpen}
+        onClose={() => setDangerOpen(false)}
+        title={isOwner ? `解散「${data.name}」？` : `退出「${data.name}」？`}
+        description={
+          isOwner
+            ? '解散后，这个家庭的菜品、食材、菜品照片、点菜与买菜记录会全部删除，所有成员都会回到未加入状态，无法恢复。'
+            : '退出后需要重新创建或加入家庭才能继续使用；你添加过的菜谱会留在家庭里。'
+        }
+      >
+        <div className="space-y-2 pb-2">
+          <Button
+            block
+            variant="danger"
+            loading={leaveFamily.isPending || dissolveFamily.isPending}
+            onClick={() => void handleDanger()}
+          >
+            {isOwner ? '确认解散家庭' : '确认退出'}
+          </Button>
+          <Button block variant="ghost" onClick={() => setDangerOpen(false)}>
             先不了
           </Button>
         </div>

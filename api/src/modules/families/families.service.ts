@@ -7,9 +7,22 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcryptjs';
 import { randomInt } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import path from 'node:path';
 import { DataSource, type Repository } from 'typeorm';
 import type { FamilyDto, FamilyMemberDto } from '@eatmenu/shared';
-import { Family, FamilyMember, User } from '../../entities/index.js';
+import { env } from '../../config/env.js';
+import {
+  CookRecord,
+  Dish,
+  Family,
+  FamilyMember,
+  Ingredient,
+  MealOrder,
+  ShoppingOrder,
+  User,
+  Wish,
+} from '../../entities/index.js';
 
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -113,6 +126,36 @@ export class FamiliesService {
       throw new BadRequestException('不能移除家庭创建者');
     }
     await this.members.delete(membership.id);
+  }
+
+  async leave(userId: string): Promise<void> {
+    const membership = await this.members.findOne({ where: { userId } });
+    if (!membership) throw new NotFoundException('你还没有加入家庭');
+    if (membership.role === 'OWNER') {
+      throw new BadRequestException(
+        '创建者不能退出家庭，可以选择解散家庭',
+      );
+    }
+    await this.members.delete(membership.id);
+  }
+
+  async dissolve(familyId: string): Promise<void> {
+    const family = await this.families.findOne({ where: { id: familyId } });
+    if (!family) throw new NotFoundException('家庭不存在');
+    await this.dataSource.transaction(async (manager) => {
+      // 显式按依赖顺序删除，避免 order_items.dishId 的 RESTRICT 冲突
+      await manager.delete(MealOrder, { familyId });
+      await manager.delete(ShoppingOrder, { familyId });
+      await manager.delete(CookRecord, { familyId });
+      await manager.delete(Wish, { familyId });
+      await manager.delete(Dish, { familyId });
+      await manager.delete(Ingredient, { familyId });
+      await manager.delete(Family, familyId);
+    });
+    await rm(path.join(env.uploadDir, familyId), {
+      recursive: true,
+      force: true,
+    }).catch(() => undefined);
   }
 
   private async getFamilyDto(familyId: string): Promise<FamilyDto> {

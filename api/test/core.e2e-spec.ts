@@ -392,4 +392,27 @@ describe.sequential('家味 API 核心流程', () => {
     const updated = await agentA.get('/api/families/mine').expect(200);
     expect(updated.body.members).toHaveLength(1);
   });
+
+  it('成员可以主动退出家庭，创建者可以解散家庭', async () => {
+    await agentB.post('/api/families/join').send({ inviteCode }).expect(200);
+
+    await agentA.post('/api/families/leave').expect(400);
+
+    await agentB.post('/api/families/leave').expect(204);
+    const meB = await agentB.get('/api/auth/me').expect(200);
+    expect(meB.body.family).toBeNull();
+    await agentB.get('/api/home').expect(403);
+
+    await agentA.delete('/api/families/mine').expect(204);
+    const meA = await agentA.get('/api/auth/me').expect(200);
+    expect(meA.body.family).toBeNull();
+    await agentA.get('/api/home').expect(403);
+
+    await agentA
+      .post('/api/families')
+      .send({ name: '重建家庭' })
+      .expect(201);
+    const dishes = await agentA.get('/api/dishes').expect(200);
+    expect(dishes.body).toHaveLength(0);
+  });
 });

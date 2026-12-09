@@ -576,3 +576,34 @@ export function useRemoveMember() {
     },
   });
 }
+
+function clearFamilyState(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const key of [
+    queryKeys.me,
+    queryKeys.family,
+    queryKeys.home,
+    queryKeys.dishes,
+    queryKeys.ingredients,
+    queryKeys.orders,
+    queryKeys.shopping,
+    queryKeys.wishes,
+  ]) {
+    void queryClient.invalidateQueries({ queryKey: key });
+  }
+}
+
+export function useLeaveFamily() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiJson<void>('/families/leave', 'POST'),
+    onSuccess: () => clearFamilyState(queryClient),
+  });
+}
+
+export function useDissolveFamily() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiJson<void>('/families/mine', 'DELETE'),
+    onSuccess: () => clearFamilyState(queryClient),
+  });
+}
