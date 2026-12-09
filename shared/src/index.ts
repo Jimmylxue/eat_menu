@@ -195,11 +195,19 @@ export interface BatchCreateIngredientsResultDto {
   skipped: string[];
 }
 
+export interface RecognizedDishIngredientDto {
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  category: IngredientCategory;
+}
+
 export interface DishRecognitionDto {
   name: string;
   category: DishCategory;
   description: string;
   tags: string[];
+  ingredients: RecognizedDishIngredientDto[];
 }
 
 export interface OrderItemDto {

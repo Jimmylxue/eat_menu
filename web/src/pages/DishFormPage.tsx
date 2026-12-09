@@ -18,9 +18,11 @@ import {
   type DishCategory,
   type DishRecognitionDto,
   type IngredientCategory,
+  type RecognizedDishIngredientDto,
 } from '@eatmenu/shared';
 import {
   buildDishFormData,
+  useBatchCreateIngredients,
   useCreateDish,
   useCreateIngredient,
   useDish,
@@ -69,6 +71,7 @@ export function DishFormPage() {
   const createDish = useCreateDish();
   const updateDish = useUpdateDish();
   const createIngredient = useCreateIngredient();
+  const batchCreateIngredients = useBatchCreateIngredients();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [initializedId, setInitializedId] = useState<string | null>(null);
@@ -343,7 +346,59 @@ export function DishFormPage() {
 
   const pending = createDish.isPending || updateDish.isPending;
 
-  const handleScanned = (file: File, dish: DishRecognitionDto) => {
+  const applyScannedIngredients = async (
+    scanned: RecognizedDishIngredientDto[],
+  ): Promise<number> => {
+    if (scanned.length === 0) return 0;
+    const library = ingredientsQuery.data ?? [];
+    const byName = new Map(
+      library.map((item) => [item.name.trim().toLowerCase(), item]),
+    );
+    const missing = scanned.filter(
+      (item) => !byName.has(item.name.toLowerCase()),
+    );
+
+    let created: typeof library = [];
+    if (missing.length > 0) {
+      try {
+        const result = await batchCreateIngredients.mutateAsync(
+          missing.map((item) => ({ name: item.name, category: item.category })),
+        );
+        created = result.created;
+      } catch {
+        toast('部分食材自动入库失败，可以在下面的「新建食材」里手动添加');
+      }
+    }
+
+    const all = new Map(
+      [...library, ...created].map((item) => [
+        item.name.trim().toLowerCase(),
+        item,
+      ]),
+    );
+    const usedIds = new Set(
+      rows.map((row) => row.ingredientId).filter(Boolean),
+    );
+    const additions: IngredientRow[] = [];
+    for (const item of scanned) {
+      if (rows.length + additions.length >= 30) break;
+      const matched = all.get(item.name.toLowerCase());
+      if (!matched || usedIds.has(matched.id)) continue;
+      usedIds.add(matched.id);
+      additions.push({
+        ...newRow(),
+        ingredientId: matched.id,
+        quantity: item.quantity !== null ? String(item.quantity) : '',
+        unit: item.unit ?? matched.defaultUnit ?? '',
+      });
+    }
+    if (additions.length > 0) {
+      setRows((current) => [...current, ...additions]);
+    }
+    return additions.length;
+  };
+
+  const handleScanned = async (dish: DishRecognitionDto) => {
     setName(dish.name);
     setCategory(dish.category);
     setDescription(dish.description);
@@ -352,10 +407,13 @@ export function DishFormPage() {
         Array.from(new Set([...current, ...dish.tags])).slice(0, 8),
       );
     }
-    setRemoveImage(false);
-    setPhoto(file);
     setFormError(null);
-    toast.success('已根据照片填好菜名、分类、描述和标签，确认后保存');
+    const added = await applyScannedIngredients(dish.ingredients);
+    toast.success(
+      added > 0
+        ? `已填好菜名和分类，并带出 ${added} 样食材，确认后保存`
+        : '已根据照片填好菜名、分类、描述和标签，确认后保存',
+    );
   };
 
   return (
@@ -381,7 +439,7 @@ export function DishFormPage() {
                 拍照识菜品
               </span>
               <span className="mt-0.5 block text-[11px] text-muted">
-                传一张成菜照片，自动填写菜名、分类、描述和标签
+                传一张成菜照片，自动填写菜名、分类、描述、标签和所需食材
               </span>
             </span>
           </button>

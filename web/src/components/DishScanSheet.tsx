@@ -25,7 +25,7 @@ export function DishScanSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  onRecognized: (file: File, dish: DishRecognitionDto) => void;
+  onRecognized: (dish: DishRecognitionDto) => void;
 }) {
   const recognize = useRecognizeDish();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -54,7 +54,7 @@ export function DishScanSheet({
     setError(null);
     try {
       const dish = await recognize.mutateAsync(file);
-      onRecognized(file, dish);
+      onRecognized(dish);
       onClose();
     } catch (err) {
       setError(
@@ -71,7 +71,7 @@ export function DishScanSheet({
       open={open}
       onClose={onClose}
       title="拍照识菜品"
-      description="上传一张这道菜的照片，自动填写菜名、分类、描述和标签，照片也会用作菜品图片。"
+      description="上传一张成菜照片，自动填写菜名、分类、描述、标签，并提取这道菜需要的主要食材。"
     >
       <div className="space-y-4 pb-2">
         {phase === 'pick' && (
