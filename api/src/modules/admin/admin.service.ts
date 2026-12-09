@@ -38,6 +38,7 @@ import {
 import type {
   AdminBatchAddIngredientItemDto,
   AdminCreateIngredientDto,
+  AdminIngredientQueryDto,
   AdminLoginDto,
   AdminSearchQueryDto,
   AdminUpdateIngredientDto,
@@ -214,7 +215,7 @@ export class AdminService {
   }
 
   async listIngredients(
-    query: AdminSearchQueryDto,
+    query: AdminIngredientQueryDto,
   ): Promise<AdminIngredientDto[]> {
     const qb = this.ingredients
       .createQueryBuilder('ingredient')
@@ -222,9 +223,35 @@ export class AdminService {
       .orderBy('ingredient.createdAt', 'DESC')
       .take(300);
     if (query.search) {
-      qb.where('ingredient.name LIKE :search', {
+      qb.andWhere('ingredient.name LIKE :search', {
         search: `%${query.search}%`,
       });
+    }
+    if (query.category) {
+      if (query.category === 'OTHER') {
+        qb.andWhere(
+          '(ingredient.category = :category OR ingredient.category IS NULL)',
+          { category: 'OTHER' },
+        );
+      } else {
+        qb.andWhere('ingredient.category = :category', {
+          category: query.category,
+        });
+      }
+    }
+    if (query.familyId) {
+      qb.andWhere('ingredient.familyId = :familyId', {
+        familyId: query.familyId,
+      });
+    }
+    if (query.usage === 'used') {
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM dish_ingredients link WHERE link.ingredientId = ingredient.id)',
+      );
+    } else if (query.usage === 'unused') {
+      qb.andWhere(
+        'NOT EXISTS (SELECT 1 FROM dish_ingredients link WHERE link.ingredientId = ingredient.id)',
+      );
     }
     const rows = await qb.getMany();
     const counts = await this.links

@@ -44,6 +44,26 @@ export class AdminSearchQueryDto {
   search?: string;
 }
 
+export class AdminIngredientQueryDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(60)
+  search?: string;
+
+  @IsOptional()
+  @IsIn(INGREDIENT_CATEGORIES)
+  category?: IngredientCategory;
+
+  @IsOptional()
+  @IsUUID('4', { message: '家庭 ID 格式不正确' })
+  familyId?: string;
+
+  @IsOptional()
+  @IsIn(['used', 'unused'])
+  usage?: 'used' | 'unused';
+}
+
 export class AdminCreateIngredientDto {
   @IsUUID('4', { message: '家庭 ID 格式不正确' })
   familyId: string;

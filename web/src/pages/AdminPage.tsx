@@ -265,6 +265,26 @@ function SearchInput({
   );
 }
 
+function FilterSelect({
+  value,
+  onChange,
+  children,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <select
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className="h-9 rounded-xl border border-line bg-paper px-2.5 text-[12.5px] text-ink outline-none focus:border-brand/50"
+    >
+      {children}
+    </select>
+  );
+}
+
 function Panel({ children }: { children: ReactNode }) {
   return (
     <div className="overflow-hidden overflow-x-auto rounded-[20px] border border-[#eadccb]/75 bg-paper">
@@ -316,6 +336,9 @@ const EMPTY_FORM: IngredientForm = {
 function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
+  const [category, setCategory] = useState<'ALL' | IngredientCategory>('ALL');
+  const [familyFilter, setFamilyFilter] = useState('ALL');
+  const [usage, setUsage] = useState<'ALL' | 'used' | 'unused'>('ALL');
   const [rows, setRows] = useState<AdminIngredientDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
@@ -329,11 +352,19 @@ function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
     null,
   );
 
+  const hasFilters =
+    category !== 'ALL' || familyFilter !== 'ALL' || usage !== 'ALL';
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     adminApi
-      .adminIngredients(deferredSearch.trim() || undefined)
+      .adminIngredients({
+        search: deferredSearch.trim() || undefined,
+        category: category === 'ALL' ? undefined : category,
+        familyId: familyFilter === 'ALL' ? undefined : familyFilter,
+        usage: usage === 'ALL' ? undefined : usage,
+      })
       .then((data) => {
         if (!cancelled) setRows(data);
       })
@@ -346,7 +377,7 @@ function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
     return () => {
       cancelled = true;
     };
-  }, [deferredSearch, reload]);
+  }, [deferredSearch, category, familyFilter, usage, reload]);
 
   const openCreate = () => {
     setEditing(null);
@@ -445,6 +476,52 @@ function IngredientsTab({ families }: { families: AdminFamilyItemDto[] }) {
             添加食材
           </button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterSelect
+          value={category}
+          onChange={(value) => setCategory(value as 'ALL' | IngredientCategory)}
+        >
+          <option value="ALL">全部分类</option>
+          {INGREDIENT_CATEGORIES.map((item) => (
+            <option key={item} value={item}>
+              {INGREDIENT_CATEGORY_LABELS[item]}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect value={familyFilter} onChange={setFamilyFilter}>
+          <option value="ALL">全部家庭</option>
+          {families.map((family) => (
+            <option key={family.id} value={family.id}>
+              {family.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect
+          value={usage}
+          onChange={(value) => setUsage(value as 'ALL' | 'used' | 'unused')}
+        >
+          <option value="ALL">全部用途</option>
+          <option value="used">已用于菜品</option>
+          <option value="unused">未使用</option>
+        </FilterSelect>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setCategory('ALL');
+              setFamilyFilter('ALL');
+              setUsage('ALL');
+            }}
+            className="h-9 rounded-xl px-2.5 text-[12px] font-medium text-brand"
+          >
+            清空筛选
+          </button>
+        )}
+        <span className="ml-auto text-[11.5px] text-muted">
+          共 {rows.length} 样
+        </span>
       </div>
 
       <Panel>

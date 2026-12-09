@@ -38,6 +38,7 @@ import { imageMulterOptions } from '../uploads/multer.options.js';
 import {
   AdminBatchAddIngredientsDto,
   AdminCreateIngredientDto,
+  AdminIngredientQueryDto,
   AdminLoginDto,
   AdminRecognizeDto,
   AdminSearchQueryDto,
@@ -130,7 +131,7 @@ export class AdminController {
   @Get('ingredients')
   @UseGuards(AdminAuthGuard)
   ingredients(
-    @Query() query: AdminSearchQueryDto,
+    @Query() query: AdminIngredientQueryDto,
   ): Promise<AdminIngredientDto[]> {
     return this.adminService.listIngredients(query);
   }

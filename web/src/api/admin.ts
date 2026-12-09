@@ -108,8 +108,22 @@ export function adminCerts(): Promise<AdminCertDto[]> {
   return adminFetch<AdminCertDto[]>('/certs');
 }
 
-export function adminIngredients(search?: string): Promise<AdminIngredientDto[]> {
-  const suffix = search ? `?search=${encodeURIComponent(search)}` : '';
+export interface AdminIngredientFilters {
+  search?: string;
+  category?: IngredientCategory;
+  familyId?: string;
+  usage?: 'used' | 'unused';
+}
+
+export function adminIngredients(
+  filters: AdminIngredientFilters = {},
+): Promise<AdminIngredientDto[]> {
+  const params = new URLSearchParams();
+  if (filters.search) params.set('search', filters.search);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.familyId) params.set('familyId', filters.familyId);
+  if (filters.usage) params.set('usage', filters.usage);
+  const suffix = params.toString() ? `?${params.toString()}` : '';
   return adminFetch<AdminIngredientDto[]>(`/ingredients${suffix}`);
 }
 

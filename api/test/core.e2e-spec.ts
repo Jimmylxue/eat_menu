@@ -290,14 +290,39 @@ describe.sequential('家味 API 核心流程', () => {
       .send({
         familyId,
         items: [
-          { name: '后台识图酱', category: 'CONDIMENT' },
+          { name: '后台独有酱', category: 'CONDIMENT' },
           { name: '五花肉' },
         ],
       })
       .expect(201);
     expect(adminBatch.body.created).toHaveLength(1);
-    expect(adminBatch.body.created[0].name).toBe('后台识图酱');
+    expect(adminBatch.body.created[0].name).toBe('后台独有酱');
     expect(adminBatch.body.skipped).toEqual(['五花肉']);
+
+    const byCategory = await adminAgent
+      .get(`/api/admin/ingredients?category=CONDIMENT&familyId=${familyId}`)
+      .expect(200);
+    expect(byCategory.body.length).toBeGreaterThanOrEqual(1);
+    expect(
+      byCategory.body.every(
+        (row: { category: string; familyId: string }) =>
+          row.category === 'CONDIMENT' && row.familyId === familyId,
+      ),
+    ).toBe(true);
+
+    const unused = await adminAgent
+      .get(
+        `/api/admin/ingredients?usage=unused&familyId=${familyId}&search=后台独有酱`,
+      )
+      .expect(200);
+    expect(unused.body).toHaveLength(1);
+
+    const used = await adminAgent
+      .get(
+        `/api/admin/ingredients?usage=used&familyId=${familyId}&search=五花肉`,
+      )
+      .expect(200);
+    expect(used.body).toHaveLength(1);
   });
 
   it('第二个账号可以用邀请码加入家庭', async () => {
