@@ -58,6 +58,9 @@ export function IngredientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
+  const [category, setCategory] = useState<'ALL' | IngredientCategory>('ALL');
+  const [usage, setUsage] = useState<'ALL' | 'used' | 'unused'>('ALL');
+  const [pendingOnly, setPendingOnly] = useState(false);
   const ingredients = useIngredients(deferredSearch.trim() || undefined);
   const current = useShoppingCurrent();
   const createIngredient = useCreateIngredient();
@@ -173,12 +176,34 @@ export function IngredientsPage() {
     }
   };
 
-  const groups = INGREDIENT_CATEGORIES.map((category) => ({
-    category,
-    items: (ingredients.data ?? []).filter(
-      (item) => (item.category ?? 'OTHER') === category,
+  const allIngredients = ingredients.data ?? [];
+  const categoryCounts = new Map<IngredientCategory, number>();
+  for (const item of allIngredients) {
+    const key = item.category ?? 'OTHER';
+    categoryCounts.set(key, (categoryCounts.get(key) ?? 0) + 1);
+  }
+  const pendingCount = allIngredients.filter((item) => item.needsBuy).length;
+  const hasFilters = category !== 'ALL' || usage !== 'ALL' || pendingOnly;
+  const filteredIngredients = allIngredients.filter((item) => {
+    if (category !== 'ALL' && (item.category ?? 'OTHER') !== category) {
+      return false;
+    }
+    if (usage === 'used' && item.usageCount === 0) return false;
+    if (usage === 'unused' && item.usageCount > 0) return false;
+    if (pendingOnly && !item.needsBuy) return false;
+    return true;
+  });
+  const groups = INGREDIENT_CATEGORIES.map((categoryValue) => ({
+    category: categoryValue,
+    items: filteredIngredients.filter(
+      (item) => (item.category ?? 'OTHER') === categoryValue,
     ),
   })).filter((group) => group.items.length > 0);
+  const clearFilters = () => {
+    setCategory('ALL');
+    setUsage('ALL');
+    setPendingOnly(false);
+  };
 
   return (
     <div className="animate-fade-up pb-8">
@@ -238,6 +263,74 @@ export function IngredientsPage() {
         </div>
       </div>
 
+      {allIngredients.length > 0 && (
+        <div className="space-y-2 px-5 pt-3">
+          <div className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5">
+            <Chip active={category === 'ALL'} onClick={() => setCategory('ALL')}>
+              全部 {allIngredients.length}
+            </Chip>
+            {INGREDIENT_CATEGORIES.map((categoryValue) => {
+              const count = categoryCounts.get(categoryValue) ?? 0;
+              if (count === 0) return null;
+              return (
+                <Chip
+                  key={categoryValue}
+                  active={category === categoryValue}
+                  onClick={() => setCategory(categoryValue)}
+                >
+                  {INGREDIENT_CATEGORY_LABELS[categoryValue]} {count}
+                </Chip>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(['ALL', 'used', 'unused'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setUsage(value)}
+                className={cn(
+                  'h-7 rounded-full px-2.5 text-[11px] font-medium transition',
+                  usage === value
+                    ? 'bg-[#2f2823] text-white'
+                    : 'bg-white/70 text-muted hover:text-ink',
+                )}
+              >
+                {value === 'ALL'
+                  ? '全部用途'
+                  : value === 'used'
+                    ? '已用于菜品'
+                    : '未使用'}
+              </button>
+            ))}
+            {pendingCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setPendingOnly((value) => !value)}
+                className={cn(
+                  'flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition',
+                  pendingOnly
+                    ? 'bg-[#2f2823] text-white'
+                    : 'bg-white/70 text-[#a06a38] hover:text-ink',
+                )}
+              >
+                <ShoppingBasket className="h-3 w-3" />
+                只看待买 {pendingCount}
+              </button>
+            )}
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="h-7 rounded-full px-2.5 text-[11px] font-medium text-brand"
+              >
+                清空筛选
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {current.data && (
         <div className="px-5 pt-3">
           <ShoppingListCard list={current.data} />
@@ -273,6 +366,23 @@ export function IngredientsPage() {
               </Button>
             }
           />
+        </div>
+      )}
+
+      {allIngredients.length > 0 && groups.length === 0 && (
+        <div className="px-5 pt-6">
+          <div className="flex flex-col items-center gap-2 rounded-[22px] border border-dashed border-[#dfcfbc] bg-white/45 px-4 py-8 text-center">
+            <p className="text-[13px] font-medium text-ink">
+              没有符合筛选条件的食材
+            </p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-[12px] font-medium text-brand"
+            >
+              清空筛选
+            </button>
+          </div>
         </div>
       )}
 
